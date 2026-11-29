@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: ArchiCoopListener
 Bundle-SymbolicName: org.architectonie.archi.listener;singleton:=true
-Bundle-Version: 5.10.0.qualifier
+Bundle-Version: 5.12.0.qualifier
 Bundle-Activator: org.artec.activators.ArchitectoniePlugin
 Bundle-Vendor: ArchiCoop
 Eclipse-BundleShape: dir
@@ -17,7 +17,7 @@ Require-Bundle: org.eclipse.ui,
  com.archimatetool.canvas,
  com.archimatetool.commandline,
  junit-jupiter-api,
- org.apache.commons.commons-logging;bundle-version="1.3.6"
+ org.apache.commons.commons-logging;bundle-version="1.4.0"
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Automatic-Module-Name: org.architectonie.archi.listener
 Bundle-ActivationPolicy: lazy

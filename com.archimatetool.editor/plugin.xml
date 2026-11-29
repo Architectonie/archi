@@ -26,7 +26,7 @@
 	<extension point="org.eclipse.core.runtime.products" id="product">
 		<product
         application="com.archimatetool.editor.app"
-        name="ArchiCoop v5.12.20261129a">
+        name="Archi">
      <property
            name="appName"
            value="Archi"/>
