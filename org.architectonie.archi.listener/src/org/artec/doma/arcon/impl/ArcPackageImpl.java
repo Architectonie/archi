@@ -193,7 +193,7 @@ public class ArcPackageImpl extends EPackageImpl implements IArcPackage {
 					ArcFileArterfact.ARC_TYPE);
 
 			arcFileArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getArtifact());
-			arcFileArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getTechnologyObject());
+			arcFileArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getPhysicalElement());
 			markEClass(arcFileArtefact, ARC__ARCHI_OVER__NAMESPACE, ARC__ARCHI_OVER__MARKER_FIELD__TYPE,
 					ArcFileArterfact.ARC_TYPE);
 			markEClass(arcFileArtefact, ARC__ARCHI_OVER__NAMESPACE, ARC__ARCHI_OVER__MARKER_FIELD__DEFAULT_NAME,
@@ -205,7 +205,7 @@ public class ArcPackageImpl extends EPackageImpl implements IArcPackage {
 					ArcFileArterfact.ARC_TYPE);
 
 			arcSimplObservedFileArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getArtifact());
-			arcSimplObservedFileArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getTechnologyObject());
+			arcSimplObservedFileArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getPhysicalElement());
 			markEClass(arcSimplObservedFileArtefact, IArcPackage.ARC__ARCHI_OVER__NAMESPACE,
 					IArcPackage.ARC__ARCHI_OVER__MARKER_FIELD__TYPE, ArcSimplObservedFileArtefact.ARC_TYPE);
 			markEClass(arcSimplObservedFileArtefact, IArcPackage.ARC__ARCHI_OVER__NAMESPACE,
@@ -218,7 +218,7 @@ public class ArcPackageImpl extends EPackageImpl implements IArcPackage {
 					ArcFileArterfact.ARC_TYPE);
 
 			arcSimplePeriObservedArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getArtifact());
-			arcSimplePeriObservedArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getTechnologyObject());
+			arcSimplePeriObservedArtefact.getESuperTypes().add(ArchimatePackage.eINSTANCE.getPhysicalElement());
 			markEClass(arcSimplePeriObservedArtefact, IArcPackage.ARC__ARCHI_OVER__NAMESPACE,
 					IArcPackage.ARC__ARCHI_OVER__MARKER_FIELD__TYPE, ArcSimplePeriObservedFileArtefact.ARC_TYPE);
 			markEClass(arcSimplePeriObservedArtefact, IArcPackage.ARC__ARCHI_OVER__NAMESPACE,
