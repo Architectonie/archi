@@ -22,10 +22,11 @@
       </application>
    </extension>
 
+	<!-- @@Version !-->
 	<extension point="org.eclipse.core.runtime.products" id="product">
 		<product
         application="com.archimatetool.editor.app"
-        name="Archi">
+        name="ArchiCoop v5.12.20261129a">
      <property
            name="appName"
            value="Archi"/>
