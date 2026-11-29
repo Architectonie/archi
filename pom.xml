@@ -18,6 +18,49 @@
         <target.file>${project.root}/com.archimatetool.editor.product/archi.target</target.file>
     </properties>
     
+    <repositories>
+    <!-- Archi-Coop Extension Capabilities (as Terminal Integration) -->
+    <repository>
+        <id>eclipse-mpc</id>
+        <layout>p2</layout>
+        <url>https://download.eclipse.org/mpc/releases/1.10.3/</url>
+    </repository>
+
+    <!-- Dépôt officiel TM Terminal -->
+    <repository>
+        <id>Eclipse2</id>
+        <layout>p2</layout>
+        <url>https://download.eclipse.org/releases/2024-06</url>
+    </repository>
+
+    <repository>
+        <id>central_apache</id>
+        <url>https://repo.maven.apache.org/maven2/</url>
+        <releases><enabled>true</enabled></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+    <!-- Dépôt Maven Central (layout par défaut) -->
+
+    <repository>
+        <id>central_sonatype</id>
+        <url>https://central.sonatype.com//maven2/</url>
+        <releases><enabled>true</enabled></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+
+    <repository>
+        <id>central_mvn_repo1</id>
+        <url>https://repo1.maven.org/maven2/</url>
+        <releases><enabled>true</enabled></releases>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+    </repositories>
+
+
     <modules>
         <module>com.archimatetool.canvas</module>
         <module>com.archimatetool.commandline</module>
@@ -44,6 +87,8 @@
         <module>com.archimatetool.zest</module>
         <module>org.opengroup.archimate.xmlexchange</module>
         <module>org.opengroup.archimate.xmlexchange.commandline</module>
+        <!-- @EXTENSION -->
+        <module>org.architectonie.archi.listener</module>
     </modules>
 
     <profiles>

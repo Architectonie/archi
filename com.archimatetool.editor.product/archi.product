@@ -3,6 +3,7 @@
 
 <product name="Archi" uid="com.archimatetool.editor.product" id="com.archimatetool.editor.product" application="com.archimatetool.editor.app" version="5.12.0.qualifier" type="mixed" includeLaunchers="true" autoIncludeRequirements="true">
 
+
    <configIni use="">
    </configIni>
 
@@ -59,9 +60,11 @@ openFile
       </win>
    </launcher>
 
+
    <vm>
       <linux include="false">org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-25</linux>
    </vm>
+
 
    <plugins>
       <plugin id="org.architectonie.archi.listener"/>
