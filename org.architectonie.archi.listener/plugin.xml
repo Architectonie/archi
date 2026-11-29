@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+
+### My Plugin.Startup ##########################################################################
+
+    <extension
+         point="org.eclipse.ui.startup">
+      <startup
+            class="org.architectonie.archi.listener.Startup">
+      </startup>
+    </extension>
+   
+
+   
+### My Perspective ##########################################################################
+   
+	<extension point="org.eclipse.ui.perspectives">
+	    <perspective
+	        name="Artec Extension"
+	        icon="src/icons/vbo_perspective.png"
+	        class="org.artec.view.perspective.ArcExtensionPerspective"
+	        id="org.architectonie.archi.perspective.myExtension">
+	    </perspective>
+	</extension>
+
+
+### My Plugin.Shortcut ##########################################################################
+   
+
+	
+   <extension
+   point="org.eclipse.ui.bindings">
+   <key
+         commandId="org.artec.commands.createActivityInliner"
+         contextId="org.eclipse.ui.contexts.window"
+         schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+         sequence="M1+M2+A"/>
+         
+   	   <!-- FEAT_009_1.1 - Mettre à dispo le CLI d'Activité au travers de la Console de Archi-Coop --> 
+	   
+	       <key
+         commandId="org.artec.commands.generateActivityInlinerCLI"
+         contextId="org.eclipse.ui.contexts.window"
+         schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+         sequence="M1+M2+W">
+   		</key>      
+
+   </extension>
+	
+### My Menu - Vince Extension ##########################################################################
+
+<extension point="org.eclipse.ui.menus">
+
+<!-- Ajoutez cette extension pour intégrer la commande dans le menu "Vince Extension" -->
+
+        <menuContribution
+           locationURI="com.archimatetool.editor.action.newModel">
+        <command
+              commandId="org.artec.editor.actions.newModel"
+              icon="img/new_model_design_vector_78426.32.png"
+              id="org.artec.menu.newArcModel"
+              style="push">
+        </command>
+     </menuContribution>
+     
+    <menuContribution
+           allPopups="false"
+           locationURI="menu:org.architectonie.archi.menu.myExtension">
+        <command
+              commandId="org.artec.editor.actions.newModel"
+              icon="img/new_model_design_vector_78426.32.png"
+              id="org.artec.menu.newArcModel"
+              label="New Arc Model... [#FEAT_022.1.]"
+              style="push">
+        </command>
+        <menu
+              label="On Arc Model...">
+           <command
+                 commandId="org.artec.editor.actions.setNaturaI_Identities"
+                 icon="img/forward.png"
+                 label="Set Identites..."
+                 style="push">
+           </command>
+           <menu
+                 label=" ... on Identities">
+              <command
+                    commandId="org.artec.editor.actions.setNaturalID"
+                    icon="img/forward.png"
+                    label="Set or Fix Natural ID"
+                    style="push"
+                    tooltip="Fix natural ID property">
+              </command>
+              <command
+                    commandId="org.artec.editor.actions.setNaturaINamespace"
+                    icon="img/forward.png"
+                    label="Set or Fix Natural Namespace"
+                    style="push">
+              </command>
+           </menu>
+        </menu>
+     </menuContribution>
+
+  <menuContribution locationURI="menu:org.architectonie.archi.menu.myExtension">
+        <menu
+            label="TimeLine - [#FEAT_021 - TimeLine]"
+            id="org.architectonie.archi.menu.myExtension.timeline">
+            <command
+                commandId="org.architectonie.archi.commands.addNowOnTimeLine2"
+                label="Add Now..."
+                id="org.architectonie.archi.menu.myExtension.timeline.addNow">
+            </command>
+<!--            <action-->
+<!--                class="org.architectonie.archi.features.time.AddNowOnTimeLineAction"-->
+<!--                id="org.architectonie.archi.menu.vbo.timeline.addNow">-->
+                
+<!--            </action>-->
+        </menu>
+    </menuContribution>
+    
+	<menuContribution
+        locationURI="#PropertiesPopupMenu?after=additions">
+<!--        	    <command-->
+<!--	                commandId="org.achitectonie.archi.commands.openExtensionPerspective"-->
+<!--	                label="Ouvrir la Perspective Archi-Coop"-->
+<!--	                id="org.achitectonie.archi.menu.MyExtension.openExtensionPerspective.menu">-->
+<!--	            </command>-->
+        <command
+              commandId="org.architectonie.archi.proprio.commands.myCommand"
+              icon="src/icons/property_cmd_publish_icon.png"
+              id="org.architectonie.archi.proprio.menus.myMenuItem"
+              label="Ma Commande Personnalisée"
+              style="push">
+        </command>
+    </menuContribution>
+    
+    ### Ma Vue - MyPreferredView
+    
+    <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
+        <menu
+            label="My Preferred Views"
+            id="org.architectonie.archi.menu.myPreferredViews">
+            <command
+                commandId="org.achitectonie.archi.commands.openMyExtensionPerspective"
+                label="Open My Extension (Archi-Coop)"
+                id="org.achitectonie.archi.menu.myPreferredViews.openMyExtensionPerspective">
+            </command>
+            <menu
+                  id="org.architectonie.archi.menu.myPreferredViews.managed"
+                  label="Managed Views">
+                <!-- Les commandes pour les vues seront ajoutées dynamiquement -->
+            </menu>
+        </menu>
+    </menuContribution>
+
+	    <menuContribution locationURI="menu:org.eclipse.ui.main.menu?after=additions">
+	        <menu
+	            label="(@) Vince Extension"
+	            id="org.architectonie.archi.menu.myExtension">
+	            <command
+	                commandId="org.achitectonie.archi.commands.openMyExtensionPerspective"
+	                label="Ouvrir la Perspective Archi-Coop"
+	                id="org.architectonie.archi.menu.myExtension.openMyExtensionPerspective">
+	            </command>
+	       
+		        <menu
+	                label="Manage Views..."
+	                id="org.architectonie.archi.menu.myExtension.manage">
+	                <!-- Les commandes pour les vues seront ajoutées dynamiquement -->
+	            </menu>
+             </menu>
+	    </menuContribution>
+
+	</extension>
+	
+
+	
+	
+
+### My Views ##########################################################################
+
+	<extension point="org.eclipse.ui.views">
+	    <view
+	        name="Mon Logger"
+	        icon="src/icons/tigre_bleu_miniature_16x16.png"
+	        class="org.architectonie.archi.views.SimpleListenerView"
+	        id="org.architectonie.archi.views.SimpleListenerView">
+	    </view>
+
+	    <view
+	        name="Mon Terminal"
+	        icon="src/icons/terminal_icon.png"
+	        class="org.architectonie.archi.views.CustomTerminalView"
+	        id="org.architectonie.archi.views.CustomTerminalView">
+	    </view>
+	    
+	    <view
+	        name="Arc Palette"
+	        id="org.artec.view.ArcPaletteView"
+	        class="org.artec.view.ArcPaletteView"
+	        category="org.archimatetool.category"
+	        icon="img/arc.png">
+   		</view>
+
+    <!-- FEAT_024 : vue Properties dédiée "(@@) Properties" — mêmes capacités qu'Archi, section properties.tab = ArcCustomPropertiesTab -->
+    <view
+        name="(@@) Properties"
+        class="org.architectonie.archi.views.ArcPropertiesView"
+        category="org.archimatetool.category"
+        id="org.architectonie.archi.views.ArcPropertiesView"
+        restorable="true">
+    </view>
+
+
+<!--	<extension point="org.eclipse.ui.views">-->
+<!--	    <palette-->
+<!--	        id="org.artec.view.palette"-->
+<!--	        class="org.artec.view.ArcPaletteFactory">-->
+<!--	        name="Arc Palette">-->
+<!--	    </palette>-->
+<!--	</extension>-->
+
+
+	</extension>
+
+### My Actions ##########################################################################
+
+<extension point="org.eclipse.ui.commands">
+
+    <category
+          id="org.artec.cmd.vince_category"
+          name="Catégorie Vince"/>
+
+    <command
+	    	commandId="org.achitectonie.archi.commands.openMyExtensionPerspective"
+	        name="Ouvrir la Perspective d'Extension Archi-Coop (@VBO)"
+	        id="org.achitectonie.archi.commands.openMyExtensionPerspective.cmd">
+	</command>
+    <command
+          defaultHandler="org.artec.doma.handlers.ArcHandlerNewArcModelHandler"
+          description="Description de ma commande personnalisée"
+          id="org.architectonie.archi.proprio.commands.myCommand"
+          name="Ma Commande Personnalisée">
+    </command>
+    <command
+          categoryId="org.eclipse.ui.category.file"
+          defaultHandler="org.artec.editor.commands.ArcHandlerNewArcModelViewableHandler"
+          description="Create an Arc Model with good Profiles"
+          id="org.artec.editor.actions.newModel"
+          name="New Arc Model [#FEAT_022.1.]">
+    </command>
+    <command
+          defaultHandler="org.architectonie.archi.proprio.commander.AddNowOnTimeLineHandler"
+          description="Ajouter un événement &apos;Now&apos; à la timeline"
+          id="org.architectonie.archi.commands.addNowOnTimeLine2"
+          name="Add Event &apos;Now&apos; to the Timeline">
+    </command>
+    <command
+          defaultHandler="org.artec.editor.commands.ArcHandlerSetNaturalIdentities"
+          id="org.artec.editor.actions.setNaturaI_Identities"
+          name="Set Artec Identites">
+    </command>
+    <command
+          defaultHandler="org.artec.editor.commands.ArcHandlerSetNaturalID"
+          id="org.artec.editor.actions.setNaturalID"
+          name="Fix Natural ID">
+    </command>
+    <command
+          defaultHandler="org.artec.editor.commands.ArcHandlerSetNaturalNamespace"
+          id="org.artec.editor.actions.setNaturaINamespace"
+          name="Fix Natural Namespace">
+    </command>
+    <command
+         id="org.artec.commands.createActivityInliner"
+         name="Ma  Cmd d'Inlining d'Activité"
+         description="Inlining d'une Activité..."
+         categoryId="org.artec.cmd.vince_category"/>
+    
+       <!-- FEAT_009_1.1 - Mettre à dispo le CLI d'Activité au travers de la Console de Archi-Coop -->
+	   <command
+	         id="org.artec.commands.generateActivityInlinerCLI"
+	         name="Générer Activity Inliner (CLI)"
+	         description="Génère un Activity Inliner depuis le clipboard ou des valeurs par défaut."
+	         categoryId="org.artec.cmd.vince_category">
+	   </command>
+    
+</extension>
+
+
+<extension point="org.eclipse.ui.handlers">
+	    <handler
+	        commandId="org.achitectonie.archi.commands.openMyExtensionPerspective"
+	        class="org.architectonie.archi.views.OpenVBOPerspectiveHandler">
+	    </handler>
+    <handler
+        class="org.architectonie.archi.proprio.commander.MyCommandHandler"
+        commandId="org.architectonie.archi.proprio.commands.myCommand">
+    </handler>
+        <handler
+        class="org.architectonie.archi.proprio.commander.AddNowOnTimeLineHandler"
+        commandId="org.architectonie.archi.commands.addNowOnTimeLine">
+    </handler>
+    
+   <handler
+         class="org.artec.commands.ArcCmdGenerateMainActivityInlinerHandler"
+         commandId="org.artec.commands.createActivityInliner"/>
+        
+       <!-- FEAT_009_1.1 - Mettre à dispo le CLI d'Activité au travers de la Console de Archi-Coop -->
+   	   <handler
+	         class="org.artec.commands.ArcCmdGenerateActivityInlinerCLIHandler"
+	         commandId="org.artec.commands.generateActivityInlinerCLI">
+	   </handler>   
+    
+</extension>
+
+
+
+
+<!-- commandId="org.achitectonie.archi.commands.openVBOPerspective" -->
+
+### MyCustomUserPropertiesSection ####̣̣̣̣̣̣-----------------------------------
+
+<extension point="org.eclipse.ui.views.properties.tabbed.propertySections">
+    <propertySections
+         contributorId="com.archimatetool.editor">         
+         <propertySection
+               class="org.architectonie.archi.proprio.commander.ArcCustomPropertiesTab"
+               filter="com.archimatetool.editor.propertysections.UserPropertiesSection$Filter"
+               id="userPropertiesSection"
+               tab="properties.tab">
+         </propertySection>
+   </propertySections>     
+</extension>
+
+
+
+
+
+</plugin>

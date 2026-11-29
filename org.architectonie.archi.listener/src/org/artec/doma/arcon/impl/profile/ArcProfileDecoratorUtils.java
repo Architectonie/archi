@@ -1,0 +1,136 @@
+package org.artec.doma.arcon.impl.profile;
+
+import java.util.List;
+
+import org.artec.doma.ArcArchiProfileUtils;
+import org.artec.doma.arcon.ArcComputedWorkPoints;
+import org.artec.doma.arcon.ArcProjectWorkPackage;
+import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.aspects.base.observable.abs.IArcResourceSimplObservable;
+import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
+import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFileArtefact;
+import org.artec.doma.arcon.aspects.base.observable.base.IArcComputedWorkPointable;
+import org.artec.doma.arcon.aspects.base.taskable.ArcJourney;
+import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
+import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
+import org.artec.doma.arcon.aspects.commandable.ArcCommandEd;
+import org.artec.doma.arcon.aspects.commandable.IArcCommandAble;
+import org.artec.doma.arcon.ArcGenericArchifieds;
+import org.artec.doma.arcon.base.ArcLightArcOnArchiElement;
+import org.artec.doma.arcon.controllers.aspects.base.taskable.ArcControllerOfJourney;
+import org.artec.doma.arcon.controllers.aspects.base.taskable.ArcControllerOfTask;
+import org.artec.doma.arcon.entities.ArcFeature;
+
+import com.archimatetool.model.IArchimateConcept;
+import com.archimatetool.model.IArchimateElement;
+import com.archimatetool.model.IDiagramModelArchimateComponent;
+import com.archimatetool.model.IDiagramModelArchimateObject;
+import com.archimatetool.model.IProfile;
+
+/**
+ * 
+ */
+public class ArcProfileDecoratorUtils {
+
+	/**
+	 * Applique une décoration visuelle à un DMO en fonction de son profil.
+	 * 
+	 * @param dmo     Le DMO à décorer.
+	 * @param concept L'élément Archimate associé au DMO.
+	 */
+	public static void applyDecoration(IDiagramModelArchimateComponent dmao, IArchimateConcept concept) {
+		if (concept == null || dmao == null) {
+			return;
+		}
+
+		// Récupérer les profils de l'élément
+		List<IProfile> profiles = concept.getProfiles(); // ArcDiagramModelArchimateObjectUtils.getArchimateElement(dmao).getProfiles();
+		boolean isTaskabled = false;
+		boolean isObserved = false;
+		boolean isComputedWork = false;
+		boolean isCCommanded = false;
+		
+		if (profiles != null && !profiles.isEmpty()) {
+
+			// Filtrer les profils correspondants à vos profils personnalisés (ARC_PROFILES)
+			List<IProfile> matchingProfiles = ArcArchiProfileUtils.findMatchingProfiles(profiles,
+					ArcArchiProfileUtils.ARC_PROFILES);
+	
+			if (matchingProfiles == null || matchingProfiles.isEmpty()) {
+				return;
+			}
+	
+			// Appliquer la décoration en fonction du profil
+			IProfile mainProfile = matchingProfiles.get(0);
+			String profileName = mainProfile.getName();
+			if (profileName == ArcArchiProfileUtils.ARC_PROFILE__FEATURE.getName()) {
+				ArcLightArcOnArchiElement newArcon = ArcFeature.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__TECHNICAL_PROCESS.getName()) {
+				ArcLightArcOnArchiElement newArcon = ArcTechnicalProcess.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_OBSERVED.getName()) {
+				isObserved = true;
+				ArcLightArcOnArchiElement newArcon = ArcSimplObservedFileArtefact.createArcon(concept, (IDiagramModelArchimateObject)dmao);
+	
+			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_PERIODIC_OBSERVED.getName()) {
+				isObserved = true;
+				ArcSimplePeriObservedFileArtefact newArcon = ArcSimplePeriObservedFileArtefact.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__WP.getName()) {
+				ArcProjectWorkPackage newWP = ArcProjectWorkPackage.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+			}
+			// @FEAT_0013 - Support des 'Journey'
+			else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__JOURNEY.getName()) {
+				isTaskabled = true;
+				ArcJourney newJ = ArcControllerOfJourney.updateArconView((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+			}
+			// @FEAT_0013 - Support des 'ArctTask'
+			else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__TASK.getName()) {
+				isTaskabled = true;
+				ArcTask newTask = ArcControllerOfTask.updateArconView((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+			}
+		}
+
+		// Entités "Controlled Archi Concept" (profils arc.ArcRisk, arc.ArcRiskMitigation,
+		// arc.ArcRiskRealisedResponse) : PAS de createArcon legacy ici — initialisation
+		// générique via la façade : identité naturelle + peuplement par aspect + strip
+		// (seul l'attribut maître de chaque aspect reste persisté, ex. @risk.Status).
+		if (concept instanceof IArchimateElement el && ArcGenericArchifieds.isAdapted(el)) {
+			ArcGenericArchifieds.wrap(el).edit().pack();
+		}
+
+
+		// @FEAT_0016_1 : Observability etendue à un observable
+		if (!isObserved) {
+			Class obs_subTypeClassHandler = IArcResourceSimplObservable.isAbleViaSubArcType(concept);
+			if (obs_subTypeClassHandler != null) {
+				if (obs_subTypeClassHandler == ArcSimplObservedFileArtefact.class) {
+					ArcSimplObservedFileArtefact observer = ArcSimplObservedFileArtefact.updateArconView(concept, dmao);
+				}
+			}
+		}
+		if (!isTaskabled) {
+			Class task_subTypeClassHandler = IArcTaskAble.isAbleViaSubArcType(concept);
+			if (task_subTypeClassHandler != null) {
+				if (task_subTypeClassHandler == ArcTask.class) {
+					ArcTask tasker = ArcControllerOfTask.updateArconView(concept, dmao);
+				}
+			}
+		}
+		if (!isComputedWork) {
+			Class work_ClassHandler = IArcComputedWorkPointable.isAbleViaSubArcType(concept);
+			if (work_ClassHandler != null) {
+				if (work_ClassHandler == ArcComputedWorkPoints.class) {
+					ArcComputedWorkPoints tasker = ArcComputedWorkPoints.updateArconView(concept, dmao);
+				}
+			}
+		}
+		if (!isCCommanded) {
+			Class work_ClassHandler = IArcCommandAble.isReallyCommandAble(concept);
+			if (work_ClassHandler != null) {
+				if (work_ClassHandler == ArcCommandEd.class) {
+					ArcCommandEd tasker = IArcCommandAble.updateArconView(concept, dmao);
+				}
+			}
+		}
+
+	}
+}
