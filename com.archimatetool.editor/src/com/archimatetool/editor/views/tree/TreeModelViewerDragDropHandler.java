@@ -280,7 +280,7 @@ public class TreeModelViewerDragDropHandler {
     /**
      * @return True if target is valid
      */
-    boolean isValidDropTarget(DropTargetEvent event) {
+    boolean isValidDropTarget_Old(DropTargetEvent event) {
         // File from desktop onto blank area
         if(isFileDragOperation(event.currentDataType)) {
             return event.item == null;
@@ -306,6 +306,48 @@ public class TreeModelViewerDragDropHandler {
         }
         
         return false;
+    }
+    
+    /**
+     * @return True if target is valid
+     */
+    boolean isValidDropTarget(DropTargetEvent event) {
+    	return isValidDropTarget_New(event);
+    }
+    
+    /**
+     * @FEAT_001 - Hack  MULTI-MODEL => FIX-DRAG-OVER - Supporting Drag & Drop for Multi_Model
+     * @return True if target is valid
+     */
+    boolean isValidDropTarget_New(DropTargetEvent event) {
+        // File from desktop onto blank area
+        if(isFileDragOperation(event.currentDataType)) {
+            return event.item == null;
+        }
+
+        // Local Tree Selection...
+        // @FEAT_001 - Hack  MULTI-MODEL => FIX-DRAG-OVER
+        return true;
+        /**
+        // Dragging onto a Folder
+        Object parent = getTargetParent(event);
+        if(parent instanceof IFolder) {
+            IFolder targetfolder = (IFolder)parent;
+            IStructuredSelection selection = (IStructuredSelection)LocalSelectionTransfer.getTransfer().getSelection();
+            for(Object object : selection.toList()) {
+                // must have the same top folder type - a restriction which one day we should not enforce!
+                if(!hasCommonAncestorFolder(targetfolder, (EObject)object)) {
+                    return false;
+                }
+                if(!canDropObject(object, (TreeItem)event.item)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        
+        return false;
+        **/
     }
     
     /**
