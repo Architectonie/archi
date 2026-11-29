@@ -11,6 +11,7 @@ Require-Bundle: org.eclipse.core.runtime;visibility:=reexport,
 Bundle-ActivationPolicy: lazy
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Export-Package: com.archimatetool.commandline,
+ com.archimatetool.commandline.providers,
  org.apache.commons.cli
 Bundle-ClassPath: lib/commons-cli-1.9.0.jar,
  .

@@ -439,14 +439,14 @@ public class UserPropertiesSection extends AbstractECorePropertySection {
     /**
      * @return true if more than one element is selected
      */
-    private boolean isMultiSelection() {
+    public boolean isMultiSelection() {
         return fPropertiesElements.size() > 1;
     }
     
     /**
      * @return The first selected element with properties, or null
      */
-    private IProperties getFirstSelectedElement() {
+    public IProperties getFirstSelectedElement() {
         return fPropertiesElements.size() == 0 ? null : fPropertiesElements.get(0);
     }
     
@@ -493,7 +493,7 @@ public class UserPropertiesSection extends AbstractECorePropertySection {
     /**
      * @return the first matching property in properties that matches the given property
      */
-    private IProperty getFirstMatchingProperty(List<IProperty> properties, IProperty property) {
+    public IProperty getFirstMatchingProperty(List<IProperty> properties, IProperty property) {
         for(IProperty p : properties) {
             if(Objects.equals(p.getKey(), property.getKey())) { // match on key
                 return p;
@@ -1388,4 +1388,13 @@ public class UserPropertiesSection extends AbstractECorePropertySection {
         }
     }
 
+	public TableViewer getfTableViewer() {
+		//  @EXTENSION TODO Auto-generated method stub
+		return fTableViewer;
+	}
+	
+	public IProperties[] getfPropertiesElements() {
+		//  @EXTENSION TODO Auto-generated method stub
+		return getfPropertiesElements();
+	}
 }

@@ -151,7 +151,7 @@ public abstract class AbstractECorePropertySection extends AbstractArchiProperty
      * Execute a command on the first selected object's CommandStack
      * @param command The command to execute
      */
-    protected void executeCommand(Command command) {
+    public void executeCommand(Command command) {
         EObject eObject = getFirstSelectedObject();
         
         if(eObject != null && eObject instanceof IAdapter adapter) {
@@ -181,7 +181,7 @@ public abstract class AbstractECorePropertySection extends AbstractArchiProperty
      * If the Property sheet was Active (or Pinned) and the Element deleted then the Element's info could still be showing.
      * @return True if the eObject has a parent eContainer and belongs to an IArchimateModel, false if orphaned.
      */
-    protected boolean isAlive(EObject eObject) {
+    public boolean isAlive(EObject eObject) {
         return (eObject != null) && (eObject instanceof IArchimateModel || eObject.eContainer() != null);
     }
 
