@@ -164,6 +164,9 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					// Aspect ADR (FEAT_028) : éligible Outcome/Driver uniquement, gated par la feature.
 					ArcAdrAspectMenu.fill(localAspectsMenu, selectedConcept);
 
+					// FEAT_029 - Merge d'Arcons : sous-menu « - refactor » (sélection multi, 2 Arcons requis)
+					ArcRefactorMenu.fill(localAspectsMenu, viewer);
+
 					Class aspect_really_class_able = IArcPathAble.isReallyPathAble(selectedConcept);
 					String aspect_name = IArcPathAble.ASPECT_NAME;
 					boolean aspect_really_ed = aspect_really_class_able != null
@@ -541,6 +544,8 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 			if (activeModelForRisk != null) {
 				ArcRiskAspectMenu.fillForDiagram(localAspectsMenu, activeModelForRisk);
 			}
+			// FEAT_029 - Merge d'Arcons : sous-menu « - refactor » (sélection multi, 2 Arcons requis)
+			ArcRefactorMenu.fill(localAspectsMenu, viewer);
 			localViewMenu.add(new RefreshSelectedDMOAction());
 
 			MenuManager globalViewMenu = new MenuManager("Global View", "global.view.menu");
