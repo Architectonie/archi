@@ -132,4 +132,8 @@ OTHER DEALINGS IN THE SOFTWARE.
          id="com.archimatetool.markdown"
          version="0.0.0"/>
 
+   <plugin
+         id="org.architectonie.archi.listener"
+         version="0.0.0"/>
+
 </feature>
