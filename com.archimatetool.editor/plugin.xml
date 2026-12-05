@@ -26,10 +26,10 @@
 	<extension point="org.eclipse.core.runtime.products" id="product">
 		<product
         application="com.archimatetool.editor.app"
-        name="ArchiCoop-v5.12.20261202a">
+        name="ArchiCoop-v5.12.20261205a">
      <property
            name="appName"
-           value="ArchiCoop-v5.12.20261202a"/>
+           value="ArchiCoop-v5.12.20261205a"/>
      <property
            name="windowImages"
            value="img/app-16.png,img/app-32.png,img/app-48.png"/>
