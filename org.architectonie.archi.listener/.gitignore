@@ -1,3 +1,9 @@
+<<<<<<< HEAD
 /bin
+=======
+## 
+
+/lib/artec/*.jar.bak-*
+>>>>>>> architectonie/main
 /ekko-framework.log
 /MyFilename.odt
