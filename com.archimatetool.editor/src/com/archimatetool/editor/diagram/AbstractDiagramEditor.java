@@ -165,11 +165,35 @@ import com.archimatetool.model.util.LightweightAdapter;
 public abstract class AbstractDiagramEditor extends GraphicalEditorWithFlyoutPalette
 implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContributor {
 
-    /*
-     * Error handlers
+    /**
+     * Custom ScalableFreeformRootEditPart
+     */
+    protected static class DiagramRootEditPart extends ScalableFreeformRootEditPart {
+        @Override
+        protected GridLayer createGridLayer() {
+            HierarchicalGridLayer gridLayer = new HierarchicalGridLayer();
+            // Increase grid alpha values as defaults are too light
+            gridLayer.setMajorAlpha(50);
+            gridLayer.setMinorAlpha(100);
+            return gridLayer;
+        }
+
+        @Override
+        public DragTracker getDragTracker(Request req) {
+            // Use a CustomMarqueeRectangleFigure
+            return new MarqueeDragTracker() {
+                @Override
+                protected IFigure createMarqueeRectangleFigure() {
+                    return new MarqueeSelectionFigure();
+                }
+            };
+        }
+    }
+
+    /**
+     * Error handler composite
      */
     private Composite fErrorComposite;
-    private NullDiagramEditorInput fNullInput;
     
     /**
      * Graphics Model
@@ -213,35 +237,30 @@ implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContri
     
     /**
      * Application Preference changed
-     * @param event
      */
     protected void applicationPreferencesChanged(PropertyChangeEvent event) {
-        if(IPreferenceConstants.GRID_SIZE == event.getProperty()) {
-            applyUserGridPreferences();
-        }
-        else if(IPreferenceConstants.GRID_VISIBLE == event.getProperty()) {
-            applyUserGridPreferences();
-        }
-        else if(IPreferenceConstants.GRID_SNAP == event.getProperty()) {
-            applyUserGridPreferences();
-        }
-        else if(IPreferenceConstants.GRID_SHOW_GUIDELINES == event.getProperty()) {
-            applyUserGridPreferences();
+        switch(event.getProperty()) {
+            case IPreferenceConstants.GRID_SIZE,
+                 IPreferenceConstants.GRID_VISIBLE,
+                 IPreferenceConstants.GRID_SNAP,
+                 IPreferenceConstants.GRID_SHOW_GUIDELINES
+                         -> applyUserGridPreferences();
         }
     }
     
     @Override
     public void init(IEditorSite site, IEditorInput input) throws PartInitException {
-        if(input instanceof NullDiagramEditorInput nullEditorInput) {
-            fNullInput = nullEditorInput;
+        if(input instanceof DiagramEditorInput) {
+            super.init(site, input);
+            activateContext(); // Activate our context
+        }
+        else if(input instanceof NullDiagramEditorInput) {
             super.setSite(site);
             super.setInput(input); // Make sure to call super.setInput(input)
             setPartName(input.getName());
         }
         else {
-            super.init(site, input);
-            // Activate our context
-            activateContext();
+            throw new PartInitException("Incorrect editor input: " + input); //$NON-NLS-1$
         }
     }
     
@@ -281,7 +300,7 @@ implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContri
     @Override
     public void createPartControl(Composite parent) {
         // Show error message
-        if(fNullInput != null) {
+        if(getEditorInput() instanceof NullDiagramEditorInput) {
             createErrorComposite(parent);
         }
         else {
@@ -301,7 +320,7 @@ implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContri
         
         String errorMessage = Messages.AbstractDiagramEditor_0 + " "; //$NON-NLS-1$
         
-        String fileName = fNullInput.getFileName();
+        String fileName = ((NullDiagramEditorInput)getEditorInput()).getFileName();
         if(fileName != null) {
             if(!new File(fileName).exists()) {
                 errorMessage += NLS.bind(Messages.AbstractDiagramEditor_1, fileName);
@@ -335,24 +354,7 @@ implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContri
      * Create the Root Edit Part
      */
     protected void createRootEditPart(GraphicalViewer viewer) {
-        viewer.setRootEditPart(new ScalableFreeformRootEditPart() {
-            @Override
-            protected GridLayer createGridLayer() {
-                // Use new HierarchicalGridLayer
-                return new HierarchicalGridLayer();
-            }
-            
-            @Override
-            public DragTracker getDragTracker(Request req) {
-                // Use a CustomMarqueeRectangleFigure
-                return new MarqueeDragTracker() {
-                    @Override
-                    protected IFigure createMarqueeRectangleFigure() {
-                        return new MarqueeSelectionFigure();
-                    }
-                };
-            }
-        });
+        viewer.setRootEditPart(new DiagramRootEditPart());
     }
     
     @Override
@@ -414,7 +416,7 @@ implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContri
 
     @Override
     public void setFocus() {
-        if(fNullInput != null) {
+        if(getEditorInput() instanceof NullDiagramEditorInput) {
             fErrorComposite.setFocus();
         }
         else {
@@ -463,7 +465,7 @@ implements IDiagramModelEditor, IContextProvider, ITabbedPropertySheetPageContri
     
     @Override
     protected DefaultEditDomain getEditDomain() {
-        if(fNullInput != null) {
+        if(getEditorInput() instanceof NullDiagramEditorInput) {
             return new DefaultEditDomain(this);
         }
         else {
