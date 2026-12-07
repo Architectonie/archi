@@ -149,6 +149,39 @@
                   id="org.architectonie.archi.menu.myPreferredViews.managed"
                   label="Managed Views">
                 <!-- Les commandes pour les vues seront ajoutées dynamiquement -->
+                <!-- FEAT_RECONCILE : ouvrir la vue JShell embarqué -->
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="JShell (Artec)"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showJShell"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.JShellView">
+                    </parameter>
+                </command>
+                <!-- FEAT_30.1 : ouvrir la vue JShell (Evolv.), toggle ArcFeatures FEAT_30_1_JSHELL_EVOLV -->
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="JShell (Evolv.)"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showJShellEvolv"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.jshell.evolv.JShellEvolvView">
+                    </parameter>
+                </command>
+                <!-- FEAT_31 : ouvrir la vue Python (Jython embarqué), toggle ArcFeatures FEAT_31_PYTHON_SHELL -->
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="Python (Artec)"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showPython"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.PythonShellView">
+                    </parameter>
+                </command>
             </menu>
         </menu>
     </menuContribution>
@@ -208,6 +241,36 @@
         class="org.architectonie.archi.views.ArcPropertiesView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.ArcPropertiesView"
+        restorable="true">
+    </view>
+
+    <!-- FEAT_RECONCILE : vue JShell embarqué (interpréteur Java dans Archi, classpath plugin) -->
+    <view
+        name="JShell (Artec)"
+        class="org.architectonie.archi.views.JShellView"
+        category="org.archimatetool.category"
+        id="org.architectonie.archi.views.JShellView"
+        icon="src/icons/terminal_icon.png"
+        restorable="true">
+    </view>
+
+    <!-- FEAT_30.1 : vue JShell (Evolv.) — extension de FEAT_30 : console agrandie/colorée, autocomplétion, var model pré-chargée -->
+    <view
+        name="JShell (Evolv.)"
+        class="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
+        category="org.archimatetool.category"
+        id="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
+        icon="src/icons/terminal_icon.png"
+        restorable="true">
+    </view>
+
+    <!-- FEAT_31 : vue Python Shell (Jython embarqué in-process), toggle FEAT_31_PYTHON_SHELL -->
+    <view
+        name="Python (Artec)"
+        class="org.architectonie.archi.views.PythonShellView"
+        category="org.archimatetool.category"
+        id="org.architectonie.archi.views.PythonShellView"
+        icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
 

@@ -156,6 +156,10 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					// APPELÉ AVANT ArcRiskAspectMenu pour créer le menu d'actions "@ Risk @".
 					ArcGenericAspectMenu.fill(localAspectsMenu, selectedConcept);
 
+					// FEAT_029 - Merge d'Arcons : sous-menu « o Refatoe o » placé JUSTE APRÈS
+					// le menu « ..default-valued properties.. » (sélection multi, 2 Arcons requis)
+					ArcRefactorMenu.fill(localAspectsMenu, viewer);
+
 					// Aspect Riskable : actions de projection accrochées sous "@ Risk @"
 					// si l'entité est adaptée, sinon "Conférer l'aspect" sous l'activateur
 					// "as Riskable ...".
@@ -163,9 +167,6 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 
 					// Aspect ADR (FEAT_028) : éligible Outcome/Driver uniquement, gated par la feature.
 					ArcAdrAspectMenu.fill(localAspectsMenu, selectedConcept);
-
-					// FEAT_029 - Merge d'Arcons : sous-menu « - refactor » (sélection multi, 2 Arcons requis)
-					ArcRefactorMenu.fill(localAspectsMenu, viewer);
 
 					Class aspect_really_class_able = IArcPathAble.isReallyPathAble(selectedConcept);
 					String aspect_name = IArcPathAble.ASPECT_NAME;
@@ -544,7 +545,7 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 			if (activeModelForRisk != null) {
 				ArcRiskAspectMenu.fillForDiagram(localAspectsMenu, activeModelForRisk);
 			}
-			// FEAT_029 - Merge d'Arcons : sous-menu « - refactor » (sélection multi, 2 Arcons requis)
+			// FEAT_029 - Merge d'Arcons : sous-menu « o Refatoe o » (sélection multi, 2 Arcons requis)
 			ArcRefactorMenu.fill(localAspectsMenu, viewer);
 			localViewMenu.add(new RefreshSelectedDMOAction());
 

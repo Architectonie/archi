@@ -23,6 +23,7 @@ Automatic-Module-Name: org.architectonie.archi.listener
 Bundle-ActivationPolicy: lazy
 Import-Package: com.archimatetool.editor.model,
  com.archimatetool.model,
+ jdk.jshell,
  org.eclipse.tm.terminal.connector.local.activator,
  org.eclipse.tm.terminal.connector.local.controls,
  org.eclipse.tm.terminal.connector.local.launcher,
