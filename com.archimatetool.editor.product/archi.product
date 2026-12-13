@@ -5,6 +5,9 @@
 
 
    <configIni use="">
+    <!-- FEAT_30 - JShell Integration : expose le package jshell ... 
+    <property name="org.osgi.framework.system.packages.extra" value="jshell"/> -->
+
    </configIni>
 
    <launcherArgs>
