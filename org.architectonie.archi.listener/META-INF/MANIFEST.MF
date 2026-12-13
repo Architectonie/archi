@@ -17,7 +17,8 @@ Require-Bundle: org.eclipse.ui,
  com.archimatetool.canvas,
  com.archimatetool.commandline,
  junit-jupiter-api,
- org.apache.commons.commons-logging;bundle-version="1.4.0"
+ org.apache.commons.commons-logging;bundle-version="1.4.0",
+ org.eclipse.equinox.security
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Automatic-Module-Name: org.architectonie.archi.listener
 Bundle-ActivationPolicy: lazy
@@ -72,4 +73,5 @@ Bundle-ClassPath: .,
  lib/artec/artec-logic-1.2.0-fat.jar,
  lib/artec/artec-logic-predicates-1.2.0-fat.jar,
  lib/artec/artec-logic-predicates-analog-1.2.0-fat.jar,
- lib/artec/artec-archi-1.2.0-fat.jar
+ lib/artec/artec-archi-1.2.0-fat.jar,
+ lib/artec/artec-mcp-1.2.0-fat.jar

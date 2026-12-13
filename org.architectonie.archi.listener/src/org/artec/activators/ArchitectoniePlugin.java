@@ -58,6 +58,15 @@ public class ArchitectoniePlugin extends AbstractUIPlugin {
 		// FEAT_023 et autres features : fixation des activations à l'init du plugin
 		// (valeurs par défaut en dur dans artec-archi, toutes à true ; ajustables ici)
 		org.artec.archi.model.feature.ArcFeatures.init();
+
+		// FEAT_032 : démarrage du serveur MCP embarqué (si toggle actif) + entretien du registre
+		// d'ensembles de modèles ArcArchiModelRegistry (FEAT_033) via listeners IEditorModelManager.
+		try {
+			org.architectonie.archi.mcp.ArcMcpServerLifecycle.getInstance().start();
+		} catch (Throwable t) {
+			// robustesse RCP : aucune erreur MCP ne fait échouer le démarrage du plugin
+			org.artec.activators.ArcPluginLogger.getLogger(ArchitectoniePlugin.class).error("FEAT_032 MCP lifecycle non démarré: " + t.getMessage(), t);
+		}
 		
 		/*
 		EditorModelManager editor = new EditorModelManager();
