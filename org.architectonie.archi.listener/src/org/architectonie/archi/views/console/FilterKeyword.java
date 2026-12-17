@@ -22,6 +22,15 @@ public enum FilterKeyword {
     /** Regex des interpolations {@code ${nom}} (grammaire L1) — highlightées à part (bleu). */
     public static final String INTERPOLATION_REGEX = "\\$\\{[^}]*\\}";
 
+    /** Regex des sélecteurs de propriété {@code @clé} (ex. @adr.status, @cmd.x.y) — highlightés en orange léger. */
+    public static final String PROPERTY_REGEX = "@[\\w.$*/+-]+";
+
+    /**
+     * Regex du préfixe Type d'un terme {@code Type.nom} (grammaire L1 : {@code term := pattern '.' pattern}) :
+     * capture le mot qui précède le premier {@code '.'}, hors {@code @attr.path} (lookahead/lookbehind).
+     */
+    public static final String TYPE_PREFIX_REGEX = "(?<![\\w@$.])([A-Za-z][\\w]*)(?=\\.)";
+
     /** Texte du mot-clé (casse d'origine ; la comparaison est insensible à la casse). */
     public final String text;
 
@@ -53,6 +62,16 @@ public enum FilterKeyword {
     /** @return le regex des interpolations ${...} (à highlighter à part) */
     public static String interpolationRegex() {
         return INTERPOLATION_REGEX;
+    }
+
+    /** @return le regex des sélecteurs @propriété (à highlighter en plus léger que les opérateurs) */
+    public static String propertyRegex() {
+        return PROPERTY_REGEX;
+    }
+
+    /** @return le regex du préfixe Type des termes « Type.nom » (groupe 1 = le nom du type) */
+    public static String typePrefixRegex() {
+        return TYPE_PREFIX_REGEX;
     }
 
     /** @return true si le token est l'un des mots-clés (AND/OR/NOT/XOR), insensible à la casse */

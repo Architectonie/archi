@@ -39,8 +39,56 @@ public class ArcCustomPropertiesTab extends UserPropertiesSection {
 
     private static final String CUSTOMIZED = "arcCustomTabBuilt";
 
+    // FEAT_024 : createControls n'est appelé que quand l'onglet devient visible — toute sélection
+    // reçue avant est mémorisée puis réappliquée dès que les contrôles existent (sinon fTableViewer
+    // est null et l'input est perdu : affichage custom intermittent).
+    private boolean controlsReady;
+    private org.eclipse.ui.IWorkbenchPart pendingPart;
+    private org.eclipse.jface.viewers.ISelection pendingSelection;
+
+    // Autonomie : mêmes écoutes que la section standard pour TOUS les sélecteurs d'objet
+    // (élément Archi, relation, modèle, dossier, objet de diagramme…) — filtre permissif qui
+    // adapte l'objet de diagramme vers son élément Archi sous-jacent, sans restreindre le type.
+    private static final com.archimatetool.editor.propertysections.IObjectFilter PERMISSIVE_FILTER =
+            new com.archimatetool.editor.propertysections.ObjectFilter() {
+                @Override
+                public Object adaptObject(Object object) {
+                    if (object instanceof com.archimatetool.model.IDiagramModelArchimateObject d) {
+                        return d.getArchimateElement();
+                    }
+                    return object;
+                }
+
+                @Override
+                public Class<?> getAdaptableType() {
+                    return com.archimatetool.model.IArchimateModelObject.class;
+                }
+
+                @Override
+                public boolean isRequiredType(Object object) {
+                    return object instanceof com.archimatetool.model.IArchimateModelObject
+                            || object instanceof com.archimatetool.model.IDiagramModelArchimateObject;
+                }
+            };
+
     public ArcCustomPropertiesTab() {
         super();
+    }
+
+    @Override
+    protected com.archimatetool.editor.propertysections.IObjectFilter getFilter() {
+        return PERMISSIVE_FILTER;
+    }
+
+    @Override
+    public void setInput(org.eclipse.ui.IWorkbenchPart part, org.eclipse.jface.viewers.ISelection selection) {
+        if (!controlsReady) {
+            pendingPart = part;
+            pendingSelection = selection;
+            ArcPluginLogger.logToView("#FEAT_024 setInput en file d'attente (createControls pas encore appelé)");
+            return;
+        }
+        super.setInput(part, selection);
     }
 
     @Override
@@ -133,6 +181,17 @@ public class ArcCustomPropertiesTab extends UserPropertiesSection {
             }
         }
         ArcPluginLogger.logToView("#FEAT_024 createControls FINI: enfants=" + parent.getChildren().length + " emitCount=" + emitCount);
+
+        // contrôles maintenant prêts : on réapplique la sélection éventuellement en file d'attente
+        controlsReady = true;
+        if (pendingSelection != null) {
+            org.eclipse.ui.IWorkbenchPart p = pendingPart;
+            org.eclipse.jface.viewers.ISelection s = pendingSelection;
+            pendingPart = null;
+            pendingSelection = null;
+            ArcPluginLogger.logToView("#FEAT_024 réapplication de la sélection en file d'attente");
+            setInput(p, s);
+        }
     }
 
     private static Composite firstTableComposite(Composite root) {

@@ -19,6 +19,7 @@ import com.archimatetool.model.IArchimateModelObject;
 
 import org.artec.archi.model.feature.ArcFeatureId;
 import org.artec.archi.model.feature.ArcFeatures;
+import org.artec.doma.arcon.refactor.ArcMergeMenuActions;
 import org.artec.doma.arcon.base.ArcModel;
 
 /**
@@ -282,6 +283,7 @@ public final class ArcModelPopupMenuContributor {
 			return false; // déjà attaché
 		}
 		final MenuItem[] holder = new MenuItem[1];
+		final MenuItem[] refHolder = new MenuItem[1];
 		menu.addMenuListener(new MenuAdapter() {
 			@Override
 			public void menuShown(MenuEvent e) {
@@ -297,6 +299,33 @@ public final class ArcModelPopupMenuContributor {
 				item.setMenu(submenu);
 				holder[0] = item;
 				fill(submenu, modelsView);
+
+				// FEAT_029 : sous-menu « o Refatoe o » (merge) sur le popup de l'arbre Models,
+				// NON GRISÉ quand 2 entités compatibles sont sélectionnées dans l'arbre.
+				if (ArcFeatures.isActive(ArcFeatureId.FEAT_029_MERGE)) {
+					if (refHolder[0] != null && !refHolder[0].isDisposed()) {
+						refHolder[0].dispose();
+					}
+					java.util.List<Object> sel = new java.util.ArrayList<>();
+					org.eclipse.jface.viewers.ISelection treeSel =
+							modelsView.getViewer() != null ? modelsView.getViewer().getSelection() : null;
+					if (treeSel instanceof org.eclipse.jface.viewers.IStructuredSelection ss) {
+						sel.addAll(ss.toList());
+					}
+					MenuItem refItem = new MenuItem(menu, SWT.CASCADE);
+					refItem.setText(org.artec.doma.arcon.ArcGenericArchifieds.REFACTOR_SUBMENU);
+					Menu refMenu = new Menu(refItem);
+					refItem.setMenu(refMenu);
+					refHolder[0] = refItem;
+					org.eclipse.jface.action.MenuManager refMm = new org.eclipse.jface.action.MenuManager(
+							org.artec.doma.arcon.ArcGenericArchifieds.REFACTOR_SUBMENU,
+							ArcRefactorMenu.REFACTOR_MENU_ID);
+					ArcRefactorMenu.fillRefactorMenu(refMm, sel, false); // règle stricte : 2 Arcons compatibles
+					refMm.updateAll(true);
+					refMm.fill(refMenu, -1); // matérialise le sous-menu dans le cascade SWT
+					log("[ModelMenu] FEAT_029: sous-menu refactor attaché au popup Models, sel=" + sel.size()
+							+ " mergeEnabled=" + ArcMergeMenuActions.isMergeMenuEnabled(sel));
+				}
 			}
 		});
 		return true;

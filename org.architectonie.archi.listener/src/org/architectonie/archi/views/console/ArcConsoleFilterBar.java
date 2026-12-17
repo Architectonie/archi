@@ -114,7 +114,7 @@ public class ArcConsoleFilterBar extends Composite {
             }
         });
         // Highlight orange des mots-clés AND reconnus (constante isolée, bornes de mot)
-        filterText.addModifyListener(e -> highlightAndKeywords(filterText, palette.orangeFg, palette.blueFg));
+        filterText.addModifyListener(e -> highlightAndKeywords(filterText, palette.orangeFg, palette.blueFg, palette.parenBlueFg, palette.parenAzurFg, palette.propertyFg, palette.propertyKnownFg, palette.typeFg, palette.typeUnknownFg));
         filterText.addListener(SWT.DefaultSelection, e -> validateAndApply());
         filterText.addListener(SWT.KeyDown, e -> {
             if (e.keyCode == SWT.ARROW_UP) { recallHistory(true); e.doit = false; }
@@ -148,6 +148,19 @@ public class ArcConsoleFilterBar extends Composite {
     /** @return le filtre actuellement appliqué */
     public String getFilter() {
         return currentFilter;
+    }
+
+    /** Vérificateur « la clé de propriété est-elle connue ? » (posée par la vue, ex. Search - Artec). */
+    private java.util.function.Function<String, Boolean> propertyKeyChecker;
+    private java.util.function.Function<String, Boolean> typeChecker;
+
+    public void setPropertyKeyChecker(java.util.function.Function<String, Boolean> checker) {
+        this.propertyKeyChecker = checker;
+    }
+
+    /** Vérificateur « le Type (préfixe de Type.nom) est-il connu ? » (posée par la vue, ex. Search - Artec). */
+    public void setTypeChecker(java.util.function.Function<String, Boolean> checker) {
+        this.typeChecker = checker;
     }
 
     /** Abonne un listener sur chaque modification du texte saisi (report live vers une autre vue). */
@@ -249,9 +262,60 @@ public class ArcConsoleFilterBar extends Composite {
      * {@link ArcConsoleFilter#AND_KEYWORD}/{@link ArcConsoleFilter#OR_KEYWORD}, bornes de mot,
      * casse ignorée) — JAMAIS en position 0 (début de ligne : non interprétés comme opérateurs).
      */
+    private void highlightAndKeywords(StyledText st, org.eclipse.swt.graphics.Color orange,
+                                               org.eclipse.swt.graphics.Color blue,
+                                               org.eclipse.swt.graphics.Color parenBlue,
+                                               org.eclipse.swt.graphics.Color parenAzur,
+                                               org.eclipse.swt.graphics.Color propertyLight,
+                                               org.eclipse.swt.graphics.Color propertyKnown,
+                                               org.eclipse.swt.graphics.Color typeKnown,
+                                               org.eclipse.swt.graphics.Color typeUnknown) {
+        highlightAndKeywords(st, orange, blue, parenBlue, parenAzur, propertyLight, propertyKnown,
+                typeKnown, typeUnknown, propertyKeyChecker, typeChecker);
+    }
+
+    /**
+     * Applique le highlight syntaxique (opérateurs, ${var}, parenthèses, @propriété, Type.nom)
+     * sur n'importe quel StyledText — réutilisé par l'éditeur de cellule de la clé de property.
+     */
+    public static void applySyntaxHighlight(StyledText st, ArcConsolePalette palette,
+                                            java.util.function.Function<String, Boolean> propertyChecker,
+                                            java.util.function.Function<String, Boolean> typeChecker) {
+        highlightAndKeywords(st, palette.orangeFg, palette.blueFg, palette.parenBlueFg, palette.parenAzurFg,
+                palette.propertyFg, palette.propertyKnownFg, palette.typeFg, palette.typeUnknownFg,
+                propertyChecker, typeChecker);
+    }
+
     private static void highlightAndKeywords(StyledText st, org.eclipse.swt.graphics.Color orange,
-                                               org.eclipse.swt.graphics.Color blue) {
-        String text = st.getText();
+                                               org.eclipse.swt.graphics.Color blue,
+                                               org.eclipse.swt.graphics.Color parenBlue,
+                                               org.eclipse.swt.graphics.Color parenAzur,
+                                               org.eclipse.swt.graphics.Color propertyLight,
+                                               org.eclipse.swt.graphics.Color propertyKnown,
+                                               org.eclipse.swt.graphics.Color typeKnown,
+                                               org.eclipse.swt.graphics.Color typeUnknown,
+                                               java.util.function.Function<String, Boolean> propChecker,
+                                               java.util.function.Function<String, Boolean> typeChk) {
+        st.setStyleRanges(computeStyleRanges(st.getText(), orange, blue, parenBlue, parenAzur,
+                propertyLight, propertyKnown, typeKnown, typeUnknown, propChecker, typeChk)
+                .toArray(new org.eclipse.swt.custom.StyleRange[0]));
+    }
+
+    /**
+     * Calcule les plages de style syntaxique d'un texte SANS dépendance à un StyledText
+     * (réutilisé par l'owner draw des cellules de table, ArcPropertiesView).
+     */
+    public static java.util.List<org.eclipse.swt.custom.StyleRange> computeStyleRanges(String text,
+                                               org.eclipse.swt.graphics.Color orange,
+                                               org.eclipse.swt.graphics.Color blue,
+                                               org.eclipse.swt.graphics.Color parenBlue,
+                                               org.eclipse.swt.graphics.Color parenAzur,
+                                               org.eclipse.swt.graphics.Color propertyLight,
+                                               org.eclipse.swt.graphics.Color propertyKnown,
+                                               org.eclipse.swt.graphics.Color typeKnown,
+                                               org.eclipse.swt.graphics.Color typeUnknown,
+                                               java.util.function.Function<String, Boolean> propChecker,
+                                               java.util.function.Function<String, Boolean> typeChk) {
         java.util.List<org.eclipse.swt.custom.StyleRange> ranges = new java.util.ArrayList<>();
         // opérateurs (AND/OR/NOT/XOR) : orange, jamais en position 0
         java.util.regex.Matcher m = java.util.regex.Pattern
@@ -270,16 +334,76 @@ public class ArcConsoleFilterBar extends Composite {
         while (mi.find()) {
             ranges.add(styleRange(mi.start(), mi.end() - mi.start(), blue));
         }
-        st.setStyleRanges(ranges.toArray(new org.eclipse.swt.custom.StyleRange[0]));
+        // parenthésage cohérent : chaque paire (ouvrante/fermante) a la couleur de sa profondeur,
+        // en alternance bleu clair (profondeur paire) / azur (profondeur impaire) ; non appariées -> orange
+        java.util.Deque<Integer> stack = new java.util.ArrayDeque<>();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '(') {
+                stack.push(i);
+            } else if (c == ')') {
+                if (stack.isEmpty()) {
+                    ranges.add(styleRange(i, 1, orange)); // fermante non appariée
+                } else {
+                    int open = stack.pop();
+                    org.eclipse.swt.graphics.Color col = (stack.size() % 2 == 0) ? parenBlue : parenAzur;
+                    ranges.add(styleRange(open, 1, col));
+                    ranges.add(styleRange(i, 1, col));
+                }
+            }
+        }
+        while (!stack.isEmpty()) {
+            ranges.add(styleRange(stack.pop(), 1, orange)); // ouvrante non appariée
+        }
+        // sélecteurs @propriété : en construction -> orange PLUS LÉGER et NON GRAS (en cours de
+        // qualification) ; clé connue -> JAUNE gras (registre PROPERTY_KNOWN_FG)
+        java.util.regex.Matcher mp = java.util.regex.Pattern
+                .compile(FilterKeyword.propertyRegex())
+                .matcher(text);
+        while (mp.find()) {
+            String key = text.substring(mp.start() + 1, mp.end()); // sans le '@'
+            boolean known = propChecker != null && Boolean.TRUE.equals(propChecker.apply(key));
+            ranges.add(styleRange(mp.start(), mp.end() - mp.start(), known ? propertyKnown : propertyLight, known));
+        }
+        // sélecteurs de Type : préfixe d'un terme « Type.nom » (grammaire L1 term := pattern '.' pattern).
+        // Type connu (liste des Types/Stereotypes) -> VIOLET soutenu gras ; en construction -> violet clair non gras
+        java.util.regex.Matcher mt = java.util.regex.Pattern
+                .compile(FilterKeyword.typePrefixRegex())
+                .matcher(text);
+        while (mt.find()) {
+            String typeName = mt.group(1);
+            boolean known = typeChk != null && Boolean.TRUE.equals(typeChk.apply(typeName));
+            ranges.add(styleRange(mt.start(1), mt.end(1) - mt.start(1), known ? typeKnown : typeUnknown, known));
+        }
+        // setStyleRanges exige des plages triées par start et NON chevauchantes : on trie et on
+        // ignore les chevauchements (ex. parenthèse déjà colorée par un autre motif)
+        ranges.sort((a, b) -> Integer.compare(a.start, b.start));
+        java.util.List<org.eclipse.swt.custom.StyleRange> clean = new java.util.ArrayList<>();
+        int end = -1;
+        for (org.eclipse.swt.custom.StyleRange r : ranges) {
+            if (r.start >= end && r.length > 0) { // non chevauchante et valide
+                clean.add(r);
+                end = r.start + r.length;
+            }
+        }
+        return clean;
     }
 
     private static org.eclipse.swt.custom.StyleRange styleRange(int start, int length,
                                                                  org.eclipse.swt.graphics.Color fg) {
+        return styleRange(start, length, fg, true);
+    }
+
+    private static org.eclipse.swt.custom.StyleRange styleRange(int start, int length,
+                                                                 org.eclipse.swt.graphics.Color fg,
+                                                                 boolean bold) {
         org.eclipse.swt.custom.StyleRange r = new org.eclipse.swt.custom.StyleRange();
         r.start = start;
         r.length = length;
         r.foreground = fg;
-        r.fontStyle = SWT.BOLD;
+        if (bold) {
+            r.fontStyle = SWT.BOLD;
+        }
         return r;
     }
 

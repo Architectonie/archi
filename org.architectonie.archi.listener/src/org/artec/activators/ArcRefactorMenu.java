@@ -50,6 +50,25 @@ public final class ArcRefactorMenu {
 	}
 
 	/**
+	 * Boîte de dialogue forcée au PREMIER PLAN : évite que la popup de fin de merge ne se
+	 * retrouve derrière une vue détachée d'Archi ({@code Shell.forceActive()}).
+	 *
+	 * @param error true = boîte d'erreur, false = information
+	 */
+	private static void openOnTop(org.eclipse.swt.widgets.Shell parent, String title, String message, boolean error) {
+		MessageDialog md = new MessageDialog(parent, title, null, message,
+				error ? MessageDialog.ERROR : MessageDialog.INFORMATION,
+				new String[] { "OK" }, 0);
+		md.setBlockOnOpen(false);
+		md.open();
+		org.eclipse.swt.widgets.Shell s = md.getShell();
+		if (s != null && !s.isDisposed()) {
+			s.setMinimized(false);
+			s.forceActive(); // au premier plan, même si une autre vue détachée est active
+		}
+	}
+
+	/**
 	 * Construit le sous-menu « o Refatoe o » dans « Local Aspects » : actions en
 	 * lecture (Compare, Get distance) directement, fusion sous « Merge > Cumulate. ».
 	 *
@@ -58,8 +77,28 @@ public final class ArcRefactorMenu {
 	 */
 	public static void fill(IMenuManager localAspectsMenu, EditPartViewer viewer) {
 		List<Object> selection = selectedDiagramObjects(viewer);
+		MenuManager refactorMenu = new MenuManager(ArcGenericArchifieds.REFACTOR_SUBMENU, REFACTOR_MENU_ID);
+		// Insertion juste APRÈS le menu « ..default-valued properties.. » (et donc avant « @ Risk @")
+		if (localAspectsMenu.find(ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID) != null) {
+			localAspectsMenu.insertAfter(ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID, refactorMenu);
+		} else {
+			localAspectsMenu.add(refactorMenu);
+		}
+		fillRefactorMenu(refactorMenu, selection, false);
+	}
+
+	/**
+	 * Construit le CONTENU du sous-menu « o Refatoe o » (FEAT_029) dans n'importe quel menu :
+	 * réutilisé tel quel par le popup « Artec » de la vue Search - Artec (mutualisation).
+	 *
+	 * @param refactorMenu le menu « o Refatoe o » à remplir (créé par l'appelant)
+	 * @param selection    la sélection courante (2 entités)
+	 * @param relaxed      true = activation assouplie : exactement 2 entités suffisent (sans
+	 *                     exiger des Arcons de même classe de contrôle) — ex. popup Search - Artec
+	 */
+	public static void fillRefactorMenu(IMenuManager refactorMenu, List<Object> selection, boolean relaxed) {
 		MergeSelection analysis = ArcMergeMenuActions.analyzeSelection(selection);
-		boolean enabled = analysis.isMergeEnabled();
+		boolean enabled = relaxed ? analysis.getElements().size() == 2 : analysis.isMergeEnabled();
 		String reason = analysis.getReason();
 
 		// Noms de A (source, 1er sélectionné) et B (cible, 2e sélectionné, celle qui reçoit)
@@ -70,14 +109,6 @@ public final class ArcRefactorMenu {
 			nameB = analysis.getElements().get(1).getName();
 		}
 		String pairLabel = enabled ? ("A=«" + nameA + "» → B=«" + nameB + "» (B reçoit)") : reason;
-
-		MenuManager refactorMenu = new MenuManager(ArcGenericArchifieds.REFACTOR_SUBMENU, REFACTOR_MENU_ID);
-		// Insertion juste APRÈS le menu « ..default-valued properties.. » (et donc avant « @ Risk @")
-		if (localAspectsMenu.find(ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID) != null) {
-			localAspectsMenu.insertAfter(ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID, refactorMenu);
-		} else {
-			localAspectsMenu.add(refactorMenu);
-		}
 
 		// Actions en lecture seule, directement sous « o Refatoe o » :
 		refactorMenu.add(new CompareAction(selection, enabled, pairLabel));
@@ -210,16 +241,28 @@ public final class ArcRefactorMenu {
 
 		@Override
 		public void run() {
-			try {
-				String report = doRun(selection);
-				LOGGER.info("[FEAT_029] " + getText() + " -> " + report);
-				MessageDialog.openInformation(Display.getCurrent().getActiveShell(),
-						"FEAT_029 - " + getText(), report);
-			} catch (RuntimeException e) {
-				LOGGER.warning("[FEAT_029] " + getText() + " en échec : " + e.getMessage());
-				MessageDialog.openError(Display.getCurrent().getActiveShell(),
-						"FEAT_029 - " + getText(), e.getMessage());
-			}
+			// Le calcul (diff Javers ArconComparator…) est lancé dans le POOL IRIDIUM — hors thread UI :
+			// l'IHM ne se bloque plus pendant le Compare / Get distance. La boîte de résultat est
+			// ouverte ensuite sur le thread SWT (Display.asyncExec).
+			final Display display = Display.getCurrent();
+			org.artec.hexa.iridium.ArcIridiumManager.getInstance().getExecutorManager().execute(() -> {
+				final String report;
+				try {
+					report = doRun(selection);
+				} catch (RuntimeException e) {
+					display.asyncExec(() -> {
+						LOGGER.warning("[FEAT_029] " + getText() + " en échec : " + e.getMessage());
+						openOnTop(display.getActiveShell(),
+								"FEAT_029 - " + getText(), e.getMessage(), true);
+					});
+					return;
+				}
+				display.asyncExec(() -> {
+					LOGGER.info("[FEAT_029] " + getText() + " -> " + report);
+					openOnTop(display.getActiveShell(),
+							"FEAT_029 - " + getText(), report, false);
+				});
+			});
 		}
 
 		protected abstract String doRun(List<Object> selection);
@@ -243,39 +286,68 @@ public final class ArcRefactorMenu {
 
 		@Override
 		public void run() {
-			try {
-				// 1. Aperçu intuitif (avant → après) en tableau SWT dans grande fenêtre
-				java.util.List<String[]> raw = ArcMergeMenuActions.buildCumulatePreviewRows(selection, strategy);
-				java.util.List<org.artec.activators.FusionConfirmDialog.Row> rows = new java.util.ArrayList<>();
-				for (String[] r : raw) {
-					// r = [applied, champ, avant, après, résultat, note]
-					rows.add(new org.artec.activators.FusionConfirmDialog.Row(
-							Boolean.parseBoolean(r[0]), r[1], r[2], r[3],
-							r.length > 4 ? r[4] : r[3],
-							r.length > 5 ? r[5] : ""));
-				}
-				MergeSelection ms = ArcMergeMenuActions.analyzeSelection(selection);
-				String nameA = ms.getElements().size() > 0 ? ms.getElements().get(0).getName() : "?";
-				String nameB = ms.getElements().size() > 1 ? ms.getElements().get(1).getName() : "?";
-				boolean confirmed = org.artec.activators.FusionConfirmDialog.open(
-						Display.getCurrent().getActiveShell(),
-						"FEAT_029 - Confirmation de fusion (" + impactCode + ")",
-						nameA, nameB, strategy.getLabel(), rows);
-				if (!confirmed) {
-					LOGGER.info("[FEAT_029] Fusion annulée par l'utilisateur : " + getText());
+			// 1. L'aperçu (dry-run : diff Javers sur les deux Arcons) est calculé dans le POOL IRIDIUM,
+			//    hors thread UI — l'IHM ne se bloque plus en attendant la boîte de confirmation.
+			final Display display = Display.getCurrent();
+			org.artec.hexa.iridium.ArcIridiumManager.getInstance().getExecutorManager().execute(() -> {
+				final java.util.List<String[]> raw;
+				final MergeResult preview;
+				try {
+					raw = ArcMergeMenuActions.buildCumulatePreviewRows(selection, strategy);
+					preview = ArcMergeMenuActions.previewCumulate(selection, strategy);
+				} catch (RuntimeException e) {
+					display.asyncExec(() -> {
+						LOGGER.warning("[FEAT_029] " + getText() + " en échec (aperçu) : " + e.getMessage());
+						openOnTop(display.getActiveShell(),
+								"FEAT_029 - " + getText(), e.getMessage(), true);
+					});
 					return;
 				}
-				// 2. Application réelle après confirmation
-				String report = doRun(selection);
-				LOGGER.info("[FEAT_029] " + getText() + " -> " + report);
-				MessageDialog.openInformation(Display.getCurrent().getActiveShell(),
-						"FEAT_029 - Fusion appliquée", report);
-			} catch (RuntimeException e) {
-				LOGGER.warning("[FEAT_029] " + getText() + " en échec : " + e.getMessage());
-				MessageDialog.openError(Display.getCurrent().getActiveShell(),
-						"FEAT_029 - " + getText(), e.getMessage());
-			}
+				display.asyncExec(() -> {
+					try {
+						// 2. Boîte de confirmation sur le thread UI, avec l'aperçu précalculé
+						java.util.List<org.artec.activators.FusionConfirmDialog.Row> rows = new java.util.ArrayList<>();
+						for (String[] r : raw) {
+							// r = [applied, champ, avant, après, résultat, note]
+							rows.add(new org.artec.activators.FusionConfirmDialog.Row(
+									Boolean.parseBoolean(r[0]), r[1], r[2], r[3],
+									r.length > 4 ? r[4] : r[3],
+									r.length > 5 ? r[5] : ""));
+						}
+						MergeSelection ms = ArcMergeMenuActions.analyzeSelection(selection);
+						String nameA = ms.getElements().size() > 0 ? ms.getElements().get(0).getName() : "?";
+						String nameB = ms.getElements().size() > 1 ? ms.getElements().get(1).getName() : "?";
+						boolean confirmed = org.artec.activators.FusionConfirmDialog.open(
+								display.getActiveShell(),
+								"FEAT_029 - Confirmation de fusion (" + impactCode + ")",
+								nameA, nameB, strategy.getLabel(), rows);
+						if (!confirmed) {
+							LOGGER.info("[FEAT_029] Fusion annulée par l'utilisateur : " + getText());
+							return;
+						}
+						// 3. Application réelle APRÈS confirmation, sur le thread UI (modification du
+						//    modèle EMF + notifications), en réutilisant l'aperçu précalculé (pas de
+						//    second diff Javers).
+						String report = doApply(selection, preview);
+						LOGGER.info("[FEAT_029] " + getText() + " -> " + report);
+						openOnTop(display.getActiveShell(),
+								"FEAT_029 - Fusion appliquée", report, false);
+					} catch (RuntimeException e) {
+						LOGGER.warning("[FEAT_029] " + getText() + " en échec : " + e.getMessage());
+						openOnTop(display.getActiveShell(),
+								"FEAT_029 - " + getText(), e.getMessage(), true);
+					}
+				});
+			});
 		}
+
+		@Override
+		protected String doRun(List<Object> selection) {
+			return "(voir doApply)"; // non utilisé : le run() confirm passe par doApply avec l'aperçu
+		}
+
+		/** Application réelle de la fusion sur le thread UI, avec l'aperçu précalculé (pool Iridium). */
+		protected abstract String doApply(List<Object> selection, MergeResult preview);
 	}
 
 	/** « 0. Compare (diff)... » */
@@ -319,8 +391,8 @@ public final class ArcRefactorMenu {
 		}
 
 		@Override
-		protected String doRun(List<Object> selection) {
-			MergeResult r = ArcMergeMenuActions.runCumulate(selection, ResolutionStrategy.A_PREVAILS);
+		protected String doApply(List<Object> selection, MergeResult preview) {
+			MergeResult r = ArcMergeMenuActions.runCumulate(selection, ResolutionStrategy.A_PREVAILS, preview);
 			StringBuilder sb = new StringBuilder();
 			sb.append("Cible (B, réceptrice) : ").append(r.getTarget() == null ? "?" : r.getTarget().getName())
 					.append("\nStratégie : A_PREVAILS (A=«").append(r.getTarget() != null ? "" : "")
@@ -341,8 +413,8 @@ public final class ArcRefactorMenu {
 		}
 
 		@Override
-		protected String doRun(List<Object> selection) {
-			MergeResult r = ArcMergeMenuActions.runCumulate(selection, strategy);
+		protected String doApply(List<Object> selection, MergeResult preview) {
+			MergeResult r = ArcMergeMenuActions.runCumulate(selection, strategy, preview);
 			StringBuilder sb = new StringBuilder();
 			sb.append("Cible (B, réceptrice) : ").append(r.getTarget() == null ? "?" : r.getTarget().getName())
 					.append("\nStratégie : ").append(strategy.getLabel())
@@ -378,11 +450,11 @@ public final class ArcRefactorMenu {
 					return;
 				}
 				int cleaned = ArcMergeMenuActions.runCleanDefaults(selection);
-				MessageDialog.openInformation(Display.getCurrent().getActiveShell(),
-						"FEAT_029 - Clean 1A", cleaned + " property(ies) par défaut supprimée(s) de B=«" + nameB + "».");
+				openOnTop(Display.getCurrent().getActiveShell(),
+						"FEAT_029 - Clean 1A", cleaned + " property(ies) par défaut supprimée(s) de B=«" + nameB + "».", false);
 			} catch (RuntimeException e) {
-				MessageDialog.openError(Display.getCurrent().getActiveShell(),
-						"FEAT_029 - Clean 1A", e.getMessage());
+				openOnTop(Display.getCurrent().getActiveShell(),
+						"FEAT_029 - Clean 1A", e.getMessage(), true);
 			}
 		}
 

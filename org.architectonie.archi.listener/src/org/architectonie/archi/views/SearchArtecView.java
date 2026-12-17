@@ -14,10 +14,13 @@ import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.viewers.TableViewerColumn;
 import org.eclipse.jface.viewers.ViewerFilter;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.MenuAdapter;
+import org.eclipse.swt.events.MenuEvent;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
@@ -73,6 +76,16 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
     private ArcConsoleFilterBar filterBar;
     private TableViewer results;
     private Label status;
+    // Cache des clés de properties connues (tous modèles ouverts) — rafraîchi à chaque recherche
+    // et recalculé paresseusement si vide (ex. vue créée avant l'ouverture des modèles).
+    private volatile java.util.Set<String> knownKeysCache = java.util.Collections.emptySet();
+    private volatile java.util.Set<String> knownTypesCache = java.util.Collections.emptySet();
+    private org.eclipse.swt.widgets.Button cbPropsButton;
+    // Filtre par modèle : ids des modèles actifs (tous par défaut) + debounce 800 ms comme MCP - Artec
+    private final java.util.Set<String> activeModelIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private org.eclipse.swt.widgets.Composite modelChecksComp;
+    private org.eclipse.swt.custom.ScrolledComposite modelScroll;
+    private int modelFilterGeneration;
 
     /** Point 1 : « Link to View » — quand actif, la sélection dans l'arbre Models anime cette vue. */
     private boolean linkWithModels = false;
@@ -114,7 +127,7 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
 
         // Ligne de recherche : barre de filtre « ArcConsole » à gauche + options checkboxed à droite
         Composite searchRow = new Composite(parent, SWT.NONE);
-        searchRow.setLayout(new GridLayout(2, false));
+        searchRow.setLayout(new GridLayout(1, false)); // le textfield de filtre prend toute la largeur (gauche)
         searchRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         // Barre de filtre « ArcConsole » : Entrée = lancer la recherche, ↑/↓ = historique, Ctrl+F = presse-papiers
@@ -122,6 +135,31 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
                 (ArcConsoleFilterBar.FilterListener) f -> runSearch(f),
                 org.architectonie.archi.views.console.FilterSyntaxHelp.help() + " — #FEAT_034");
         filterBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        // @propriété connue -> highlight jaune gras ; en construction -> orange clair non gras.
+        // Le cache est dynamique : recalculé si vide (vue ouverte avant les modèles) et à chaque
+        // recherche, pour que la transition orange -> jaune (et son retour) suive la saisie.
+        filterBar.setPropertyKeyChecker(k -> {
+            java.util.Set<String> cache = knownKeysCache;
+            if (cache.isEmpty()) {
+                cache = knownPropertyKeys();
+                knownKeysCache = cache;
+            }
+            boolean known = cache.contains(k);
+            if (known) {
+                ArcPluginLogger.logToView("#FEAT_034 highlight @property reconnu (jaune gras): @" + k + " — cache=" + cache.size() + " clés");
+            }
+            return known;
+        });
+        // Type connu (préfixe « Type.nom ») -> violet soutenu gras ; inconnu -> violet clair non gras.
+        // Même cache dynamique que les clés de propriétés.
+        filterBar.setTypeChecker(t -> {
+            java.util.Set<String> cache = knownTypesCache;
+            if (cache.isEmpty()) {
+                cache = knownTypes();
+                knownTypesCache = cache;
+            }
+            return cache.contains(t);
+        });
         // Report live TEXTFIELD -> TEXTFIELD uniquement : dès que le texte satisfait les critères
         // de validité (longueur >= 3 caractères) et la synchro active, il est copié tel quel dans
         // le search de Models. Aucun filtre n'est touché ici (ça reste le rôle de runSearch/Entrée).
@@ -133,15 +171,25 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
             transferTextToModels(t);
         });
 
+        // Corps : table de résultats à GAUCHE, panneau droit (options + filtre par modèle) à DROITE
+        Composite bodyRow = new Composite(parent, SWT.NONE);
+        bodyRow.setLayout(new GridLayout(2, false));
+        bodyRow.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+        Composite rightPanel = new Composite(bodyRow, SWT.BORDER);
+        rightPanel.setLayout(new GridLayout(1, false)); // en colonne : options, puis filtre par modèle
+        GridData rightGd = new GridData(SWT.FILL, SWT.FILL, false, true);
+        rightGd.widthHint = 190;
+        rightPanel.setLayoutData(rightGd);
+
         // Options de recherche checkboxed (pattern visuel ArcConsole, fond jaune) :
         // activées sur le SearchFilter d'Archi -> mêmes résultats que la recherche de Models
-        Composite options = new Composite(searchRow, SWT.NONE);
+        Composite options = new Composite(rightPanel, SWT.NONE);
         options.setLayout(new GridLayout(1, false)); // en colonne : une option par ligne
         options.setBackground(consolePalette.yellowBg);
-        options.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+        options.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
         // EN PREMIER et cochée par défaut : la recherche sur le NOM de l'entité
         org.eclipse.swt.widgets.Button cbName = new org.eclipse.swt.widgets.Button(options, SWT.CHECK);
-        cbName.setText("Nom");
+        cbName.setText("Name");
         cbName.setSelection(true);
         cbName.setBackground(consolePalette.yellowBg);
         cbName.setToolTipText("Rechercher sur le nom de l'entité (engagé par défaut, comme la recherche Models)");
@@ -152,20 +200,23 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
         cbDoc.setToolTipText("Inclure la documentation dans la recherche (comme l'option de la recherche Models)");
         cbDoc.addListener(SWT.Selection, e -> { optDocumentation = cbDoc.getSelection(); rerunCurrentSearch(); });
         org.eclipse.swt.widgets.Button cbProps = new org.eclipse.swt.widgets.Button(options, SWT.CHECK);
-        cbProps.setText("Propriétés");
+        cbPropsButton = cbProps;
+        cbProps.setText("Propriétés (" + countKnownPropertyKeys() + " clés connues)"); // cf. UserPropertiesManagerDialog
         cbProps.setBackground(consolePalette.yellowBg);
         cbProps.setToolTipText("Inclure les valeurs des propriétés dans la recherche (comme l'option de la recherche Models)");
         cbProps.addListener(SWT.Selection, e -> { optProperties = cbProps.getSelection(); rerunCurrentSearch(); });
 
-        results = new TableViewer(parent, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI | SWT.V_SCROLL);
+        // Table de résultats à GAUCHE (dans bodyRow, à côté du panneau droit)
+        results = new TableViewer(bodyRow, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI | SWT.V_SCROLL);
         Table table = results.getTable();
         table.setHeaderVisible(true);
         table.setLinesVisible(true);
         table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
-        addColumn("Nom", 260);
-        addColumn("Type", 220);
-        addColumn("ID", 280);
-        addColumn("Modèle", 200);
+        addColumn("Name", 260, 0);
+        addColumn("Type", 220, 1);
+        addColumn("ID", 280, 2);
+        addColumn("Model", 200, 3);
+        installSorter();
         // la sélection d'un résultat se propage au workbench, en publiant l'OBJET (pas le SearchHit)
         getSite().setSelectionProvider(new org.eclipse.jface.viewers.ISelectionProvider() {
             @Override public void addSelectionChangedListener(org.eclipse.jface.viewers.ISelectionChangedListener l) {
@@ -199,6 +250,12 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
         // Double-clic / Entrée = révéler dans la vue Models + propager la sélection
         results.addDoubleClickListener(e -> revealSelection());
         results.getControl().addListener(SWT.DefaultSelection, e -> revealSelection());
+
+        // Popup contextuel « Artec » : fusion (Merge #FEAT_029) de 2 entités sélectionnées
+        installArtecPopupMenu();
+
+        // Section « Filtre par modèle » : dans le panneau droit, sous les options de recherche
+        createModelFilterSection(rightPanel);
 
         status = new Label(parent, SWT.WRAP);
         status.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
@@ -282,24 +339,197 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
         runSearch(obj.getId());
     }
 
-    private void addColumn(String text, int width) {
+    private int sortColumnIndex = 0;   // colonne de tri courante
+    private int sortDirection = 1;       // 1 = croissant, -1 = décroissant
+
+    private void addColumn(String text, int width, int index) {
         TableViewerColumn col = new TableViewerColumn(results, SWT.NONE);
         col.getColumn().setText(text);
         col.getColumn().setWidth(width);
         col.setLabelProvider(new ColumnLabelProvider() {
             @Override
             public String getText(Object element) {
-                if (element instanceof SearchHit hit) {
-                    return switch (text) {
-                        case "Nom" -> hit.name();
-                        case "Type" -> hit.type();
-                        case "ID" -> hit.id();
-                        default -> hit.modelName;
-                    };
-                }
-                return "";
+                return element instanceof SearchHit hit ? hitColumnText(hit, text) : "";
             }
         });
+        // clic sur l'en-tête = tri croissant/décroissant sur cette colonne
+        col.getColumn().addListener(SWT.Selection, e -> {
+            if (sortColumnIndex == index) {
+                sortDirection = -sortDirection;
+            } else {
+                sortColumnIndex = index;
+                sortDirection = 1;
+            }
+            results.refresh();
+        });
+    }
+
+    /**
+     * Section « Filtre par modèle » : un toggle ▼/▽ déplie une ligne de cases à cocher (un modèle
+     * ouvert par case, toutes cochées par défaut). Toute modification est prise en compte avec
+     * un debounce de 800 ms (même mécanisme que la barre de filtre MCP - Artec) avant de relancer
+     * la recherche restreinte aux modèles cochés.
+     */
+    private void createModelFilterSection(Composite panel) {
+        // Le filtre par modèle vient DANS le panneau droit (sous les options Nom/Documentation/Propriétés),
+        // à droite de la table de résultats.
+        // séparateur visuel
+        org.eclipse.swt.widgets.Label sep = new org.eclipse.swt.widgets.Label(panel, SWT.SEPARATOR | SWT.HORIZONTAL);
+        sep.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+        Composite toggleRow = new Composite(panel, SWT.NONE);
+        toggleRow.setLayout(new GridLayout(2, false));
+        toggleRow.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+        org.eclipse.swt.widgets.Button toggle = new org.eclipse.swt.widgets.Button(toggleRow, SWT.TOGGLE);
+        toggle.setText("▶ Modèles");
+        toggle.setToolTipText("Restreindre la recherche à certains modèles ouverts (délai de prise en compte 800 ms)");
+
+        org.eclipse.swt.widgets.Label count = new org.eclipse.swt.widgets.Label(toggleRow, SWT.NONE);
+        count.setToolTipText("Nombre de modèles pris en compte par la recherche");
+
+        // liste scrollable des cases à cocher (peut contenir beaucoup de modèles)
+        org.eclipse.swt.custom.ScrolledComposite scroll =
+                new org.eclipse.swt.custom.ScrolledComposite(panel, SWT.V_SCROLL | SWT.BORDER);
+        scroll.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+        scroll.setExpandHorizontal(true);
+        scroll.setExpandVertical(true);
+        modelChecksComp = new Composite(scroll, SWT.NONE);
+        modelChecksComp.setLayout(new GridLayout(1, false)); // une case par ligne, en colonne
+        scroll.setContent(modelChecksComp);
+        scroll.setVisible(false); // replié par défaut
+        modelScroll = scroll;
+
+        Runnable refreshCount = () -> {
+            int n = activeModelIds.isEmpty() ? countAllOpenModels() : activeModelIds.size();
+            count.setText("(" + n + ")");
+            panel.layout();
+        };
+
+        toggle.addListener(SWT.Selection, e -> {
+            boolean show = toggle.getSelection();
+            scroll.setVisible(show);
+            toggle.setText((show ? "▽" : "▶") + " Modèles");
+            panel.layout();
+            panel.getParent().layout();
+        });
+
+        rebuildModelCheckboxes(refreshCount);
+        refreshCount.run();
+    }
+
+    /** (Re)construit les cases à cocher « un modèle ouvert par case » ; toutes cochées par défaut. */
+    private void rebuildModelCheckboxes(Runnable after) {
+        if (modelChecksComp == null || modelChecksComp.isDisposed()) {
+            return;
+        }
+        for (org.eclipse.swt.widgets.Control c : modelChecksComp.getChildren()) {
+            c.dispose();
+        }
+        activeModelIds.clear();
+        java.util.List<IArchimateModel> models = openModels();
+        for (IArchimateModel model : models) {
+            String id = model.getId();
+            String label = model.getName() == null ? id : model.getName();
+            org.eclipse.swt.widgets.Button cb = new org.eclipse.swt.widgets.Button(modelChecksComp, SWT.CHECK);
+            cb.setText(shortModelLabel(label)); // nom raccourci (peut être long) — tooltip = nom complet
+            cb.setToolTipText(label + "  (id: " + id + ")");
+            cb.setData(id);
+            cb.setSelection(true);
+            activeModelIds.add(id);
+            cb.addListener(SWT.Selection, e -> scheduleModelFilterApply());
+        }
+        // raccourcis Tout / Aucun
+        org.eclipse.swt.widgets.Button all = new org.eclipse.swt.widgets.Button(modelChecksComp, SWT.PUSH);
+        all.setText("Tous");
+        all.setToolTipText("Cocher tous les modèles");
+        all.addListener(SWT.Selection, e -> setAllModelsChecked(true));
+        org.eclipse.swt.widgets.Button none = new org.eclipse.swt.widgets.Button(modelChecksComp, SWT.PUSH);
+        none.setText("Aucun");
+        none.setToolTipText("Décocher tous les modèles");
+        none.addListener(SWT.Selection, e -> setAllModelsChecked(false));
+        modelChecksComp.layout();
+        if (modelScroll != null) {
+            modelScroll.setMinSize(modelChecksComp.computeSize(SWT.DEFAULT, SWT.DEFAULT));
+        }
+        if (after != null) {
+            after.run();
+        }
+    }
+
+    /** Raccourcit un nom de modèle pour la case à cocher (le nom complet reste en tooltip). */
+    private static String shortModelLabel(String name) {
+        return name.length() > 20 ? name.substring(0, 19) + "…" : name;
+    }
+
+    private void setAllModelsChecked(boolean checked) {
+        activeModelIds.clear();
+        if (modelChecksComp != null && !modelChecksComp.isDisposed()) {
+            for (org.eclipse.swt.widgets.Control c : modelChecksComp.getChildren()) {
+                if (c instanceof org.eclipse.swt.widgets.Button b && b.getData() instanceof String id) {
+                    b.setSelection(checked);
+                    if (checked) {
+                        activeModelIds.add(id);
+                    }
+                }
+            }
+        }
+        scheduleModelFilterApply();
+    }
+
+    /** Debounce 800 ms (comme la barre de filtre MCP - Artec) avant de propager le filtre modèles. */
+    private void scheduleModelFilterApply() {
+        final int gen = ++modelFilterGeneration;
+        org.eclipse.swt.widgets.Display.getDefault().timerExec(800, () -> {
+            if (gen != modelFilterGeneration || modelChecksComp == null || modelChecksComp.isDisposed()) {
+                return;
+            }
+            activeModelIds.clear();
+            for (org.eclipse.swt.widgets.Control c : modelChecksComp.getChildren()) {
+                if (c instanceof org.eclipse.swt.widgets.Button b && b.getData() instanceof String id && b.getSelection()) {
+                    activeModelIds.add(id);
+                }
+            }
+            ArcPluginLogger.logToView("#FEAT_034 filtre par modèle: " + activeModelIds.size() + " modèle(s) actif(s)");
+            rerunCurrentSearch();
+        });
+    }
+
+    private static java.util.List<IArchimateModel> openModels() {
+        java.util.List<IArchimateModel> out = new ArrayList<>();
+        if (IEditorModelManager.INSTANCE != null) {
+            out.addAll(IEditorModelManager.INSTANCE.getModels());
+        }
+        return out;
+    }
+
+    private static int countAllOpenModels() {
+        return IEditorModelManager.INSTANCE == null ? 0 : IEditorModelManager.INSTANCE.getModels().size();
+    }
+
+    /** Comparateur de la table de résultats selon la colonne de tri courante. */
+    private void installSorter() {
+        results.setComparator(new org.eclipse.jface.viewers.ViewerComparator() {
+            @Override
+            public int compare(org.eclipse.jface.viewers.Viewer viewer, Object a, Object b) {
+                if (a instanceof SearchHit ha && b instanceof SearchHit hb) {
+                    String[] cols = { "Name", "Type", "ID", "Model" };
+                    String va = hitColumnText(ha, cols[Math.min(sortColumnIndex, cols.length - 1)]);
+                    String vb = hitColumnText(hb, cols[Math.min(sortColumnIndex, cols.length - 1)]);
+                    return va.compareToIgnoreCase(vb) * sortDirection;
+                }
+                return 0;
+            }
+        });
+    }
+
+    private static String hitColumnText(SearchHit hit, String column) {
+        return switch (column) {
+            case "Name" -> hit.name();
+            case "Type" -> hit.type();
+            case "ID" -> hit.id();
+            default -> hit.modelName;
+        };
     }
 
     /** Seuil minimal de caractères pour lancer une recherche (évite les recherches vides coûteuses). */
@@ -418,6 +648,97 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
         }
     }
 
+    /**
+     * @return le nombre de clés de propriétés connues sur tous les modèles ouverts — même source
+     *         que la fenêtre « Manage Property Keys » d'Archi : {@code UserPropertiesManagerDialog}
+     *         (balayage {@code IArchimateModel.eAllContents()} + {@code IProperties.getProperties()}).
+     */
+    private static int countKnownPropertyKeys() {
+        return knownPropertyKeys().size();
+    }
+
+    /** @return l'ensemble des clés de propriétés connues sur tous les modèles ouverts. */
+    private static java.util.Set<String> knownPropertyKeys() {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        try {
+            if (IEditorModelManager.INSTANCE != null) {
+                for (IArchimateModel model : IEditorModelManager.INSTANCE.getModels()) {
+                    for (java.util.Iterator<org.eclipse.emf.ecore.EObject> it = model.eAllContents(); it.hasNext();) {
+                        org.eclipse.emf.ecore.EObject eo = it.next();
+                        if (eo instanceof com.archimatetool.model.IProperties props) {
+                            for (IProperty p : props.getProperties()) {
+                                if (p.getKey() != null) {
+                                    keys.add(p.getKey());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            ArcPluginLogger.logToView("#FEAT_034 knownPropertyKeys: " + t);
+        }
+        return keys;
+    }
+
+    /**
+     * @return l'ensemble des noms de Types connus : classifieurs du métamodèle Archi
+     *         ({@code ArchimatePackage.eINSTANCE}) + eClass (et super-types) de tous les objets
+     *         des modèles ouverts — couvre donc la liste des Types et Stereotypes présents.
+     */
+    private static java.util.Set<String> knownTypes() {
+        java.util.Set<String> types = new java.util.HashSet<>();
+        try {
+            // 1) métamodèle Archi complet : tous les classifieurs (Types du langage)
+            for (org.eclipse.emf.ecore.EClassifier c : com.archimatetool.model.impl.ArchimatePackage.eINSTANCE.getEClassifiers()) {
+                if (c instanceof org.eclipse.emf.ecore.EClass) {
+                    types.add(((org.eclipse.emf.ecore.EClass) c).getName());
+                }
+            }
+            // 2) modèles ouverts : eClass de chaque objet + tous leurs super-types
+            //    (couvre aussi les Stereotypes présents dans les modèles)
+            if (IEditorModelManager.INSTANCE != null) {
+                for (IArchimateModel model : IEditorModelManager.INSTANCE.getModels()) {
+                    for (java.util.Iterator<org.eclipse.emf.ecore.EObject> it = model.eAllContents(); it.hasNext();) {
+                        org.eclipse.emf.ecore.EClass ec = it.next().eClass();
+                        if (ec != null) {
+                            types.add(ec.getName());
+                            for (org.eclipse.emf.ecore.EClass st : ec.getEAllSuperTypes()) {
+                                types.add(st.getName());
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            ArcPluginLogger.logToView("#FEAT_034 knownTypes: " + t);
+        }
+        return types;
+    }
+
+    /**
+     * Texte simple sans marqueur : cible le contenu (value) des sélecteurs complémentaires cochés —
+     * documentation si « Documentation », valeurs des propriétés si « Propriétés ».
+     */
+    private boolean extraFieldsMatch(IArchimateModelObject obj, String query) {
+        if (!optDocumentation && !optProperties) {
+            return false;
+        }
+        StringBuilder line = new StringBuilder();
+        if (optDocumentation && obj instanceof com.archimatetool.model.IDocumentable doc && doc.getDocumentation() != null) {
+            line.append(doc.getDocumentation()).append(' ');
+        }
+        if (optProperties && obj instanceof com.archimatetool.model.IProperties props) {
+            for (IProperty p : props.getProperties()) {
+                if (p.getValue() != null) {
+                    line.append(p.getValue()).append(' ');
+                }
+            }
+        }
+        return line.length() > 0
+                && org.architectonie.archi.views.console.ArcConsoleFilter.matchesExpression(line.toString(), query);
+    }
+
     /** Lance la recherche sur tous les modèles ouverts (forêt des modèles du IEditorModelManager). */
     private void runSearch(String filter) {
         String f = filter == null ? "" : filter.trim();
@@ -437,9 +758,19 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
         if (linkWithModels) {
             transferTextToModels(f);
         }
+        // Rafraîchit le cache des clés connues pour le highlight @propriété (transition jaune)
+        knownKeysCache = knownPropertyKeys();
+        knownTypesCache = knownTypes();
+        if (cbPropsButton != null && !cbPropsButton.isDisposed()) {
+            cbPropsButton.setText("Propriétés (" + knownKeysCache.size() + " clés connues)");
+        }
+        // Le balayage des modèles passe par le POOL DE THREADS IRIDIUM (comme la vue MCP - Artec) :
+        // jamais de scan synchrone sur le thread UI. Le modèle est lu hors UI, les résultats
+        // remontent sur le thread SWT via Display.asyncExec.
+        org.artec.hexa.iridium.ArcIridiumManager.getInstance().getExecutorManager().execute(() -> {
         List<SearchHit> hits = new ArrayList<>();
-        int scanned = 0;
-        int models = 0;
+        int[] scanned = { 0 };
+        int[] models = { 0 };
         try {
             // même source que la vue Models : le singleton IEditorModelManager.INSTANCE
             // (TreeModelView fait fTreeViewer.setInput(IEditorModelManager.INSTANCE))
@@ -448,26 +779,44 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
             // Les termes nus sont adaptés en name="*terme*" : évaluation sur l'ENTITÉ via son attribut name
             // (sémantique « contains » sur le nom, identique à la recherche native de Models).
             String adapted = adaptQueryForEntitySearch(f);
-            java.util.function.Predicate<IArchimateModelObject> pred = ArcFilters.compileOrBypass(adapted);
+            // trace de mise en forme : requête BRUTE du textfield -> requête fabriquée (adaptée L1)
+            ArcPluginLogger.logToView("#FEAT_034 requête textfield='" + f + "' -> fabriquée='" + adapted + "'");
+            java.util.function.Predicate<IArchimateModelObject> l1 = ArcFilters.compileOrBypass(adapted);
+            // texte simple cible aussi le CONTENU (value) des sélecteurs cochés (documentation, propriétés)
+            final String query = f;
+            java.util.function.Predicate<IArchimateModelObject> pred = obj ->
+                    l1.test(obj) || extraFieldsMatch(obj, query);
             if (mm != null) {
                 for (IArchimateModel model : mm.getModels()) {
-                    models++;
+                    // filtre par modèle (section dépliable) : on ne balaie que les modèles cochés
+                    if (!activeModelIds.isEmpty() && !activeModelIds.contains(model.getId())) {
+                        continue;
+                    }
+                    models[0]++;
                     String modelName = model.getName() == null ? model.getId() : model.getName();
                     for (IFolder folder : model.getFolders()) {
-                        scanned += collect(folder, modelName, pred, hits);
+                        scanned[0] += collect(folder, modelName, pred, hits);
                     }
                 }
             }
-            ArcPluginLogger.logToView("#FEAT_034 modèles ouverts=" + models + " entités parcourues=" + scanned);
+            ArcPluginLogger.logToView("#FEAT_034 modèles ouverts=" + models[0] + " entités parcourues=" + scanned[0]);
         } catch (Throwable t) {
             ArcPluginLogger.logToView("#FEAT_034 recherche: erreur " + t);
         }
-        results.setInput(hits);
-        status.setText(hits.size() + " résultat(s) pour '" + f + "' — " + scanned + " entité(s) parcourue(s)");
-        ArcPluginLogger.logToView("#FEAT_034 recherche '" + f + "' -> " + hits.size() + " résultat(s), "
-                + scanned + " entité(s) parcourue(s)");
-        lastSearchTerms = f;
+        final int total = scanned[0];
+        // remontée UI sur le thread SWT
+        org.eclipse.swt.widgets.Display.getDefault().asyncExec(() -> {
+            if (results.getControl() == null || results.getControl().isDisposed()) {
+                return;
+            }
+            results.setInput(hits);
+            status.setText(hits.size() + " résultat(s) pour '" + f + "' — " + total + " entité(s) parcourue(s)");
+            ArcPluginLogger.logToView("#FEAT_034 recherche '" + f + "' -> " + hits.size() + " résultat(s), "
+                    + total + " entité(s) parcourue(s)");
+            lastSearchTerms = f;
+        });
         // (le transfert vers Models a déjà été fait en tête de runSearch, texte brut d'abord)
+        });
     }
 
     /**
@@ -555,6 +904,54 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
 
 
     /** Révèle le résultat sélectionné dans l'arbre de la vue Models et propage la sélection. */
+    /**
+     * Popup contextuel « Artec » sur la table de résultats : mutualise le sous-menu
+     * « o Refatoe o » (FEAT_029) de {@code ArcRefactorMenu} — Compare, Get distance, Merge >
+     * Cumulate, résolutions auto/manuelles, Clean, 5T grisé — en mode « relaxed » (exactement
+     * 2 entités sélectionnées, pas d'exigence d'Arcons de même classe).
+     */
+    private void installArtecPopupMenu() {
+        Table table = results.getTable();
+        org.eclipse.jface.action.MenuManager artecMenu = new org.eclipse.jface.action.MenuManager("Artec");
+        org.eclipse.jface.action.MenuManager refactorMenu = new org.eclipse.jface.action.MenuManager(
+                org.artec.doma.arcon.ArcGenericArchifieds.REFACTOR_SUBMENU,
+                org.artec.activators.ArcRefactorMenu.REFACTOR_MENU_ID);
+        artecMenu.add(refactorMenu);
+        Menu popup = artecMenu.createContextMenu(table);
+        popup.addMenuListener(new MenuAdapter() {
+            @Override public void menuShown(MenuEvent e) {
+                java.util.List<Object> sel = selectedResultElements();
+                boolean featActive = org.artec.archi.model.feature.ArcFeatures.isActive(
+                        org.artec.archi.model.feature.ArcFeatureId.FEAT_029_MERGE);
+                refactorMenu.removeAll();
+                if (featActive) {
+                    org.artec.activators.ArcRefactorMenu.fillRefactorMenu(refactorMenu, sel, true);
+                } else {
+                    org.eclipse.jface.action.Action disabled = new org.eclipse.jface.action.Action(
+                            "#FEAT_029 inactive — toggle via ArcFeatures") { };
+                    disabled.setEnabled(false);
+                    refactorMenu.add(disabled);
+                }
+                artecMenu.updateAll(true);
+                ArcPluginLogger.logToView("#FEAT_034 popup Artec: sel=" + sel.size() + " feat029=" + featActive
+                        + " — menu refactor reconstruit (relaxed)");
+            }
+        });
+        table.setMenu(popup);
+    }
+
+    /** @return les entités Archi des résultats sélectionnés (SearchHit -> objet sous-jacent). */
+    private java.util.List<Object> selectedResultElements() {
+        java.util.List<Object> out = new ArrayList<>();
+        if (results.getSelection() instanceof StructuredSelection ss) {
+            for (Object o : ss.toList()) {
+                out.add(o instanceof SearchHit hit ? hit.object : o);
+            }
+        }
+        return out;
+    }
+
+    /** Exécute l'action popup Merge (FEAT_029) sur les 2 entités sélectionnées. */
     private void revealSelection() {
         if (!(results.getSelection() instanceof StructuredSelection sel) || sel.isEmpty()) {
             return;

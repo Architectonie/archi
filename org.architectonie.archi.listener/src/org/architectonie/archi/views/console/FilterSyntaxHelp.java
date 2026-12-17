@@ -22,8 +22,8 @@ public final class FilterSyntaxHelp {
             ops.append(k.text);
         }
         return "Recherche (min. 3 caractères) — termes = contient sur le nom — opérateurs : " + ops
-                + " (jamais en début de ligne) — parenthèses ( ) — name=\"*mot*\" — Type.attr — @propriété=…"
-                + " — /regex/ — ${var} — // commentaire — lignes séparées par ; = OR";
+                + " (jamais en début de ligne) — parenthèses ( ) — name=\"*mot*\" — Type.nom (Type connu = violet)"
+                + " — @propriété=… (clé connue = jaune) — /regex/ — ${var} — // commentaire — lignes séparées par ; = OR";
     }
 
     /** Version courte pour tooltip. */
