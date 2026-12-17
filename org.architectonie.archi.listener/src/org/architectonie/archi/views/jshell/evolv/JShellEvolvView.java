@@ -21,7 +21,7 @@ import org.eclipse.ui.part.ViewPart;
 import jdk.jshell.SnippetEvent;
 
 /**
- * View RCP « JShell (Evolv.) » — FEAT_30.1, extension de FEAT_30 (JShellView).
+ * View RCP « JShell Evolv - Artec » — FEAT_30.1, extension de FEAT_30 (JShellView).
  *
  * <p>Améliorations par rapport à FEAT_30 :
  * <ul>
@@ -62,10 +62,11 @@ public class JShellEvolvView extends ViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
+        setPartName("JShell Evolv - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
         parent.setLayout(new GridLayout(1, false));
 
         Label title = new Label(parent, SWT.WRAP);
-        title.setText("JShell (Evolv.) — FEAT_30.1 : console colorée, autocomplétion (Ctrl+Espace), historique (Haut/Bas), « var model » pré-chargé");
+        title.setText("JShell Evolv - Artec — #FEAT_30.1 : console colorée, autocomplétion (Ctrl+Espace), historique (Haut/Bas), « var model » pré-chargé");
         title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         // --- Console (agrandie, colorée) ---
@@ -138,7 +139,7 @@ public class JShellEvolvView extends ViewPart {
                     EvolvConsoleTheme.Kind.INFO);
             return;
         }
-        theme.append(output, "Démarrage de JShell (Evolv.)...\n", EvolvConsoleTheme.Kind.INFO);
+        theme.append(output, "Démarrage de JShell Evolv - Artec...\n", EvolvConsoleTheme.Kind.INFO);
         Thread t = new Thread(() -> {
             // FEAT_30.1 : classpath des bundles OSGi pour que les snippets voient ModelBindings et l'API Archi
             String cp = SnippetClasspath.forEvolv();
@@ -165,7 +166,7 @@ public class JShellEvolvView extends ViewPart {
             evalAndRender(JShellEvolvEngine.VAR_MODEL_NAME, true);
             evalAndRender(JShellEvolvEngine.VAR_MODEL_SUMMARY, true);
             ui(() -> {
-                theme.append(output, "JShell (Evolv.) prêt — autocomplétion : Ctrl+Espace ; historique : Haut/Bas ; commandes : /help\n",
+                theme.append(output, "JShell Evolv - Artec prêt — autocomplétion : Ctrl+Espace ; historique : Haut/Bas ; commandes : /help\n",
                         EvolvConsoleTheme.Kind.RESULT);
                 theme.append(output, EvolvConsoleTheme.PROMPT, EvolvConsoleTheme.Kind.PROMPT);
                 scrollToEnd();

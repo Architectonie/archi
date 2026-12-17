@@ -10,9 +10,101 @@ import java.io.ByteArrayOutputStream;
 public class ArcPluginLogger {
 
     private static Text textWidget;
+    /** Sink vers la vue « Logger - Artec » (concept ArcConsole) : les traces y sont bufferisées et filtrables. */
+    private static java.util.function.Consumer<String> viewSink;
+    /** Buffer des lignes émises AVANT l'ouverture de Mon Logger (capture précoce via tee System.out/err). */
+    private static final java.util.List<String> earlyLines =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+    private static boolean teeInstalled;
+
+    /**
+     * Installe un tee sur System.out/System.err : chaque ligne est à la fois écrite sur le flux
+     * d'origine (console Eclipse) ET historisée dans {@link #earlyLines}. Appelé au tout début
+     * du démarrage du plugin pour capturer les logs les plus précoces (init features, ZeroMQ…).
+     */
+    public static synchronized void installEarlyTee() {
+        if (teeInstalled) {
+            return;
+        }
+        teeInstalled = true;
+        java.io.PrintStream origOut = System.out;
+        java.io.PrintStream origErr = System.err;
+        System.setOut(new java.io.PrintStream(new TeeOutputStream(origOut), true, java.nio.charset.StandardCharsets.UTF_8));
+        System.setErr(new java.io.PrintStream(new TeeOutputStream(origErr), true, java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** @return les lignes capturées depuis le démarrage (et les retire du buffer). */
+    public static java.util.List<String> drainEarlyLines() {
+        synchronized (earlyLines) {
+            java.util.List<String> copy = new java.util.ArrayList<>(earlyLines);
+            earlyLines.clear();
+            return copy;
+        }
+    }
+
+    /** Tee : écrit sur le flux d'origine + historise chaque ligne complète dans earlyLines. */
+    private static class TeeOutputStream extends java.io.OutputStream {
+        private final java.io.PrintStream target;
+        private final StringBuilder line = new StringBuilder();
+
+        TeeOutputStream(java.io.PrintStream target) {
+            this.target = target;
+        }
+
+        @Override
+        public void write(int b) {
+            target.write(b);
+            char c = (char) b;
+            if (c == '\n') {
+                earlyLines.add(line.toString());
+                line.setLength(0);
+            } else {
+                line.append(c);
+            }
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            target.write(b, off, len);
+            for (int i = off; i < off + len; i++) {
+                char c = (char) b[i];
+                if (c == '\n') {
+                    earlyLines.add(line.toString());
+                    line.setLength(0);
+                } else {
+                    line.append(c);
+                }
+            }
+        }
+    }
 
     public static void setTextWidget(Text textWidget) {
         ArcPluginLogger.textWidget = textWidget;
+    }
+
+    public static void setViewSink(java.util.function.Consumer<String> sink) {
+        ArcPluginLogger.viewSink = sink;
+    }
+
+    /**
+     * Trace visible dans la vue « Mon Logger » (bufferisée + filtrable), indépendamment du
+     * logger commons-logging dont le flux System.err peut avoir été capturé avant la redirection.
+     */
+    public static void logToView(String msg) {
+        earlyLines.add(msg); // historisé même si Logger - Artec n'est pas encore ouvert
+        java.util.function.Consumer<String> sink = viewSink;
+        if (sink != null) {
+            sink.accept(msg);
+        } else {
+            Text w = textWidget;
+            if (w != null && !w.isDisposed()) {
+                org.eclipse.swt.widgets.Display.getDefault().asyncExec(() -> {
+                    if (!w.isDisposed()) {
+                        w.append(msg + "\n");
+                    }
+                });
+            }
+        }
     }
 
     public static void start(BundleContext context) {

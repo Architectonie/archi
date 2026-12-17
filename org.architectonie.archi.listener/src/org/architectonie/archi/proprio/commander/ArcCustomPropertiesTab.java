@@ -1,118 +1,211 @@
 package org.architectonie.archi.proprio.commander;
 
-import org.eclipse.jface.action.Action;
-import org.eclipse.jface.viewers.IStructuredSelection;
-import org.eclipse.swt.SWT;
-import org.eclipse.swt.dnd.Clipboard;
-import org.eclipse.swt.dnd.TextTransfer;
-import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.ToolBar;
-
-import com.archimatetool.editor.Logger;
-import com.archimatetool.editor.propertysections.UserPropertiesSection;
-import com.archimatetool.model.IProperty;
+import org.architectonie.archi.views.console.ArcConsoleFilter;
 
 import org.architectonie.archi.listener.ui.MyIArchiImages;
 
+import org.artec.activators.ArcPluginLogger;
+
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.StyledText;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.ToolBar;
+import org.eclipse.swt.widgets.ToolItem;
+
+import com.archimatetool.editor.propertysections.UserPropertiesSection;
+
+import org.architectonie.archi.views.console.ArcConsoleFilterBar;
+import org.architectonie.archi.views.console.ArcConsolePalette;
+import org.architectonie.archi.proprio.ArcPropertiesEmitGraft;
+
 /**
- * FEAT_024 / FEAT_ANTE_001 — Onglet Properties dédié à la vue "(@@) Properties"
- * (org.architectonie.archi.views.ArcPropertiesView).
+ * FEAT_024 — VRAIE SURCHARGE de la section Properties d'Archi pour la vue « (@@) Properties ».
  *
- * Étend DIRECTEMENT {@link UserPropertiesSection} (Archi) : aucune dépendance à
- * MyCustomUserPropertiesSection. La seule valeur ajoutée est la toolbox
- * ("Emit", icône seule) greffée DANS la toolbox existante de la section. Emit ne
- * fait que copier la valeur de la propriété sélectionnée dans le presse-papiers.
+ * Sous-classe de {@link UserPropertiesSection} dont le createControls est entièrement
+ * maîtrisé : super construit UNE SEULE fois table + toolbar, puis on ajoute :
+ * <ul>
+ *   <li>la barre de filtre « ArcConsole » EN HAUT du sous-onglet (moveAbove(null)) ;</li>
+ *   <li>un SECOND groupe de boutons SOUS la toolbar standard (Emit + futurs boutons) ;</li>
+ *   <li>une zone de résultats EN BAS (moveBelow(null)).</li>
+ * </ul>
+ *
+ * Installée programmatiquement par ArcPropertiesView dans le TabContents de l'onglet
+ * properties.tab (setSections) — aucune dépendance au registre d'extensions.
  */
 public class ArcCustomPropertiesTab extends UserPropertiesSection {
 
-	/**
-	 * Surcharge de la version à 1 arg (point d'entrée réel via le pont
-	 * AbstractArchiPropertySection) : on laisse la super-classe construire UNE SEULE
-	 * fois le panneau complet (createTableControl + createActionsAndToolbar), puis on
-	 * greffe notre action "Emit >>" DANS la ToolBar existante — aucune toolbar ni
-	 * aucun panneau supplémentaire.
-	 */
-	@Override
-	protected void createControls(Composite parent) {
-		super.createControls(parent); // table + toolbar Archi, une seule fois
+    private static final String CUSTOMIZED = "arcCustomTabBuilt";
 
-		// Greffer l'action Emit dans la ToolBar créée par la super-classe, SANS la
-		// reconstruire (un ToolBarManager.update(true) effacerait les actions Archi
-		// New/Remove/Manage Keys) : on ajoute simplement un ToolItem.
-		for (org.eclipse.swt.widgets.Control c : parent.getChildren()) {
-			if (c instanceof ToolBar toolBar && !toolBar.isDisposed()) {
-				EmitPropertiesAction emit = new EmitPropertiesAction();
-				org.eclipse.swt.widgets.ToolItem item = new org.eclipse.swt.widgets.ToolItem(toolBar, SWT.PUSH);
-				item.setText(""); // bouton ICÔNE seule
-				item.setToolTipText(emit.getToolTipText());
-				if (emit.getImageDescriptor() != null) {
-					item.setImage(emit.getImageDescriptor().createImage());
-				}
-				item.addSelectionListener(org.eclipse.swt.events.SelectionListener.widgetSelectedAdapter(e -> emit.run()));
-				break;
-			}
-		}
-	}
+    public ArcCustomPropertiesTab() {
+        super();
+    }
 
-	/** FEAT_ANTE_001 - Emit Properties Action (toolbar de la section). */
-	class EmitPropertiesAction extends Action {
-		private boolean running = false; // garde anti-réentrance
-		private boolean traced = false;    // trace de stack unique si erreur résiduelle
+    @Override
+    protected void createControls(Composite parent) {
+        ArcPluginLogger.logToView("#FEAT_024 createControls ENTER parent=" + parent.getClass().getSimpleName()
+                + " layout=" + (parent.getLayout() == null ? "null" : parent.getLayout().getClass().getSimpleName())
+                + " children=" + parent.getChildren().length);
+        super.createControls(parent); // table + toolbar Archi, UNE SEULE fois
+        ArcPluginLogger.logToView("#FEAT_024 createControls apres super: children=" + parent.getChildren().length);
 
-		EmitPropertiesAction() {
-			super("", Action.AS_PUSH_BUTTON); // icône seule, pas de texte
-			setToolTipText(Messages.UserPropertiesSection_1);
-			setImageDescriptor(MyIArchiImages.ImageFactory.getImageDescriptor(MyIArchiImages.ARROW_FORWARD));
-			setEnabled(true);
-		}
+        if (parent.getData(CUSTOMIZED) != null) {
+            ArcPluginLogger.logToView("#FEAT_024 createControls DEJA customisé, abandon");
+            return;
+        }
+        parent.setData(CUSTOMIZED, Boolean.TRUE);
+        parent.setData("arcPropertiesTabCustomized", Boolean.TRUE); // même marqueur que le graft
 
-		@Override
-		public void run() {
-			if (running) {
-				return; // anti-réentrance
-			}
-			running = true;
-			try {
-				// La sélection est lue UNIQUEMENT dans le TableViewer de CETTE section
-				// (chaque vue Properties a sa propre instance de section -> sa propre table).
-				IStructuredSelection tableSel = (IStructuredSelection) getfTableViewer().getSelection();
-				Logger.logWarning("Emit depuis tableViewer@" + Integer.toHexString(System.identityHashCode(getfTableViewer()))
-						+ " - selection taille=" + tableSel.size());
-				if (tableSel.isEmpty()) {
-					return; // rien de sélectionné dans CETTE table -> rien à émettre
-				}
+        // Layout 2 colonnes reproduisant Archi : table à GAUCHE, toolbars à DROITE.
+        // r1: [filtre span 2]  r2: [table | toolbar standard]  r3: [vide | groupe Emit]  r4: [résultats span 2]
+        parent.setLayout(new org.eclipse.swt.layout.GridLayout(2, false));
 
-				// ROOT-CAUSE FIX : Emit ne modifie PAS le modèle -> on ne passe PAS par le
-				// CommandStack (executeCommand), qui déclenchait la boucle
-				// notification EMF -> notifyChanged -> fTableViewer.refresh() -> sélection -> ...
-				// On émet directement la valeur de chaque propriété sélectionnée.
-				for (Object o : tableSel.toList()) {
-					if (o instanceof IProperty property && property.getValue() != null) {
-						Logger.logWarning("  .Emit clipboard <- " + property.getKey() + " = " + property.getValue());
-						setClipboardText(property.getValue());
-					}
-				}
-			} catch (Throwable t) {
-				// Trace complète UNE SEULE FOIS pour identifier le cycle résiduel éventuel
-				if (!traced) {
-					traced = true;
-					t.printStackTrace();
-				}
-				Logger.logWarning("Emit action: " + t);
-			} finally {
-				running = false;
-			}
-		}
-	}
+        ArcConsolePalette palette = new ArcConsolePalette(parent);
 
+        // --- 1) barre de filtre ArcConsole en haut du sous-onglet ---
+        ArcConsoleFilterBar filterBar = new ArcConsoleFilterBar(parent, palette,
+                (ArcConsoleFilterBar.FilterListener) f -> applyRowFilter(f),
+                "Filtrer les propriétés : termes séparés par espaces (AND) — ↑/↓ = historique — #FEAT_024");
+        GridData filterGd = new GridData(SWT.FILL, SWT.TOP, true, false);
+        filterGd.horizontalSpan = 2; // le filtre occupe toute la largeur en haut
+        filterBar.setLayoutData(filterGd);
 
+        // --- 2) second groupe de boutons sous la toolbar standard ---
+        ToolBar standard = firstToolBar(parent);
+        ToolBar group = null;
+        ArcPluginLogger.logToView("#FEAT_024 toolbar standard trouvée=" + (standard != null));
+        {
+            group = new ToolBar(parent, SWT.FLAT | SWT.HORIZONTAL);
+            group.setLayoutData(new GridData(SWT.FILL, SWT.TOP, false, false)); // colonne de droite, sous la toolbar standard
+            group.moveBelow(standard != null ? standard : filterBar); // sous la toolbar standard, sinon sous le filtre
+            ToolItem emit = new ToolItem(group, SWT.PUSH);
+            emit.setText("");
+            emit.setToolTipText(ArcPropertiesEmitGraft.EMIT_TOOLTIP);
+            try {
+                emit.setImage(MyIArchiImages.ImageFactory
+                        .getImageDescriptor(MyIArchiImages.ARROW_FORWARD).createImage());
+            } catch (Throwable ignored) {
+            }
+            emit.addSelectionListener(org.eclipse.swt.events.SelectionListener
+                    .widgetSelectedAdapter(e -> ArcPropertiesEmitGraft.emitSelection(parent)));
+            ArcPluginLogger.logToView("#FEAT_024 #FEAT_024: groupe Emit créé sous la toolbar standard");
+        }
+        ArcPropertiesEmitGraft.dumpTree(parent, "après createControls de ArcCustomPropertiesTab");
 
-	private static void setClipboardText(String text) {
-		Display display = Display.getDefault();
-		Clipboard clipboard = new Clipboard(display);
-		TextTransfer textTransfer = TextTransfer.getInstance();
-		clipboard.setContents(new Object[] { text }, new TextTransfer[] { textTransfer });
-		clipboard.dispose();
-	}
+        // --- 3) zone de résultats en bas : commandes + statut de résolution de calcul de variables ---
+        StyledText results = new StyledText(parent, SWT.BORDER | SWT.MULTI | SWT.READ_ONLY | SWT.V_SCROLL);
+        GridData resultsGd = new GridData(SWT.FILL, SWT.BOTTOM, true, false);
+        resultsGd.horizontalSpan = 2; // résultats sur toute la largeur, en bas
+        resultsGd.heightHint = 90; // hauteur minimale visible pour le panel de commandes / statut
+        results.setLayoutData(resultsGd);
+        results.setText("#FEAT_024 — panel de commandes & statut de résolution (calcul de variables)…\n");
+
+        // --- 4) ordre final (grille 2 colonnes) : filtre(span2), table, toolbar std, filler, groupe Emit, résultats(span2) ---
+        filterBar.moveAbove(null); // le filtre tout en haut (span 2)
+        Composite tableComp = firstTableComposite(parent);
+        Control std = firstToolBar(parent);
+        if (tableComp != null && std != null) {
+            tableComp.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true)); // table à gauche, prend tout l'espace
+            tableComp.moveBelow(filterBar);
+            std.moveBelow(tableComp);            // toolbar standard en colonne droite
+            if (group != null) {
+                // filler invisible en colonne gauche pour caler le groupe Emit à droite, sous la toolbar std
+                org.eclipse.swt.widgets.Label filler = new org.eclipse.swt.widgets.Label(parent, SWT.NONE);
+                filler.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+                filler.moveBelow(std);
+                group.moveBelow(filler);          // groupe Emit en colonne droite
+            }
+        }
+        results.moveBelow(null); // tout en bas (span 2)
+
+        parent.layout();
+        int emitCount = 0;
+        for (Control c : parent.getChildren()) {
+            if (c instanceof ToolBar tb) {
+                for (ToolItem it : tb.getItems()) {
+                    if (ArcPropertiesEmitGraft.EMIT_TOOLTIP.equals(it.getToolTipText())) {
+                        emitCount++;
+                        ArcPluginLogger.logToView("#FEAT_024 Emit présent visible=" + it.getEnabled() + " parentVisible=" + tb.isVisible());
+                    }
+                }
+            }
+        }
+        ArcPluginLogger.logToView("#FEAT_024 createControls FINI: enfants=" + parent.getChildren().length + " emitCount=" + emitCount);
+    }
+
+    private static Composite firstTableComposite(Composite root) {
+        for (Control c : root.getChildren()) {
+            if (c instanceof Table t) {
+                return t.getParent() instanceof Composite comp ? comp : null;
+            }
+            if (c instanceof Composite comp) {
+                Composite r = firstTableComposite(comp);
+                if (r != null) {
+                    return r;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Filtre les lignes de la table (clé + valeur, AND par termes) via le viewer de la section. */
+    private void applyRowFilter(String filter) {
+        try {
+            java.lang.reflect.Field f = findField(getClass(), "fTableViewer");
+            if (f == null) {
+                return;
+            }
+            f.setAccessible(true);
+            Object v = f.get(this);
+            if (v instanceof org.eclipse.jface.viewers.TableViewer viewer) {
+                final String filt = filter == null ? "" : filter.toLowerCase();
+                if (filt.isBlank()) {
+                    viewer.setFilters(new org.eclipse.jface.viewers.ViewerFilter[0]);
+                } else {
+                    viewer.setFilters(new org.eclipse.jface.viewers.ViewerFilter[] {
+                            new org.eclipse.jface.viewers.ViewerFilter() {
+                                @Override
+                                public boolean select(org.eclipse.jface.viewers.Viewer v, Object pe, Object el) {
+                                    if (el instanceof com.archimatetool.model.IProperty p) {
+                                        String line = (p.getKey() == null ? "" : p.getKey()) + " "
+                                                + (p.getValue() == null ? "" : p.getValue());
+                                        return ArcConsoleFilter.matches(line, filt);
+                                    }
+                                    return true;
+                                }
+                            } });
+                }
+            }
+        } catch (Throwable t) {
+            ArcPluginLogger.logToView("#FEAT_024 filtre section: erreur " + t);
+        }
+    }
+
+    private static java.lang.reflect.Field findField(Class<?> c, String name) {
+        while (c != null) {
+            try {
+                return c.getDeclaredField(name);
+            } catch (NoSuchFieldException e) {
+                c = c.getSuperclass();
+            }
+        }
+        return null;
+    }
+
+    private static ToolBar firstToolBar(Composite root) {
+        for (Control c : root.getChildren()) {
+            if (c instanceof ToolBar tb) {
+                return tb;
+            }
+            if (c instanceof Composite comp) {
+                ToolBar t = firstToolBar(comp);
+                if (t != null) {
+                    return t;
+                }
+            }
+        }
+        return null;
+    }
 }

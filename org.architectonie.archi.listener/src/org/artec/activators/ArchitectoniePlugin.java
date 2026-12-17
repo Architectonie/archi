@@ -52,12 +52,19 @@ public class ArchitectoniePlugin extends AbstractUIPlugin {
 	public void start(BundleContext context) throws Exception {
 		super.start(context);
 		plugin = this;
-		
+
+		// Capture précoce : tee System.out/err + buffer des lignes (Logger - Artec les rejouera à l'ouverture)
+		ArcPluginLogger.installEarlyTee();
+
 		ArcPluginLogger.start(context);
 		
 		// FEAT_023 et autres features : fixation des activations à l'init du plugin
 		// (valeurs par défaut en dur dans artec-archi, toutes à true ; ajustables ici)
 		org.artec.archi.model.feature.ArcFeatures.init();
+
+		// FEAT_024 : spécialisation programmatique uniquement — la vue « (@@) Properties » partage
+		// le contributorId d'Archi ; le bouton Emit est greffé en Java par ArcPropertiesEmitGraft
+		// (appelé depuis ArcPropertiesView.createPropertySheetPage). Aucun enregistrement XML custom.
 
 		// FEAT_032 : démarrage du serveur MCP embarqué (si toggle actif) + entretien du registre
 		// d'ensembles de modèles ArcArchiModelRegistry (FEAT_033) via listeners IEditorModelManager.

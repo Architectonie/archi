@@ -225,30 +225,30 @@
 
 	<extension point="org.eclipse.ui.views">
 	    <view
-	        name="Mon Logger"
+	        name="Logger - Artec"
 	        icon="src/icons/tigre_bleu_miniature_16x16.png"
 	        class="org.architectonie.archi.views.SimpleListenerView"
 	        id="org.architectonie.archi.views.SimpleListenerView">
 	    </view>
 
 	    <view
-	        name="Mon Terminal"
+	        name="Terminal - Artec"
 	        icon="src/icons/terminal_icon.png"
 	        class="org.architectonie.archi.views.CustomTerminalView"
 	        id="org.architectonie.archi.views.CustomTerminalView">
 	    </view>
 	    
 	    <view
-	        name="Arc Palette"
+	        name="Palette - Artec"
 	        id="org.artec.view.ArcPaletteView"
 	        class="org.artec.view.ArcPaletteView"
 	        category="org.archimatetool.category"
 	        icon="img/arc.png">
    		</view>
 
-    <!-- FEAT_024 : vue Properties dédiée "(@@) Properties" — mêmes capacités qu'Archi, section properties.tab = ArcCustomPropertiesTab -->
+    <!-- FEAT_024 : vue Properties dédiée "(@@) Properties" — mêmes capacités qu'Archi (contributorId partagé), spécialisation PROGRAMMATIQUE (bouton Emit) via ArcPropertiesEmitGraft -->
     <view
-        name="(@@) Properties"
+        name="Properties - Artec #FEAT_024"
         class="org.architectonie.archi.views.ArcPropertiesView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.ArcPropertiesView"
@@ -257,7 +257,7 @@
 
     <!-- FEAT_RECONCILE : vue JShell embarqué (interpréteur Java dans Archi, classpath plugin) -->
     <view
-        name="JShell (Artec)"
+        name="JShell - Artec #FEAT_30"
         class="org.architectonie.archi.views.JShellView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.JShellView"
@@ -267,7 +267,7 @@
 
     <!-- FEAT_30.1 : vue JShell (Evolv.) — extension de FEAT_30 : console agrandie/colorée, autocomplétion, var model pré-chargée -->
     <view
-        name="JShell (Evolv.)"
+        name="JShell Evolv - Artec #FEAT_30.1"
         class="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
@@ -277,7 +277,7 @@
 
     <!-- FEAT_31 : vue Python Shell (Jython embarqué in-process), toggle FEAT_31_PYTHON_SHELL -->
     <view
-        name="Python (Artec)"
+        name="Python - Artec #FEAT_31"
         class="org.architectonie.archi.views.PythonShellView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.PythonShellView"
@@ -287,10 +287,20 @@
 
     <!-- FEAT_032 : vue Artec MCP — état des interactions/sollicitations avec le serveur MCP embarqué, toggle FEAT_032_MCP_ACP -->
     <view
-        name="Artec MCP"
+        name="MCP - Artec #FEAT_032"
         class="org.architectonie.archi.views.ArtecMcpView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.ArtecMcpView"
+        icon="src/icons/terminal_icon.png"
+        restorable="true">
+    </view>
+
+    <!-- FEAT_034 : vue Search - Artec — recherche d'entités dans les modèles ouverts, révélation dans la vue Models, toggle FEAT_034_SEARCH -->
+    <view
+        name="Search - Artec #FEAT_034"
+        class="org.architectonie.archi.views.SearchArtecView"
+        category="org.archimatetool.category"
+        id="org.architectonie.archi.views.SearchArtecView"
         icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
@@ -300,7 +310,7 @@
 <!--	    <palette-->
 <!--	        id="org.artec.view.palette"-->
 <!--	        class="org.artec.view.ArcPaletteFactory">-->
-<!--	        name="Arc Palette">-->
+<!--	        name="Palette - Artec">-->
 <!--	    </palette>-->
 <!--	</extension>-->
 
@@ -402,22 +412,6 @@
 
 <!-- commandId="org.achitectonie.archi.commands.openVBOPerspective" -->
 
-### MyCustomUserPropertiesSection ####̣̣̣̣̣̣-----------------------------------
-
-<extension point="org.eclipse.ui.views.properties.tabbed.propertySections">
-    <propertySections
-         contributorId="com.archimatetool.editor">         
-         <propertySection
-               class="org.architectonie.archi.proprio.commander.ArcCustomPropertiesTab"
-               filter="com.archimatetool.editor.propertysections.UserPropertiesSection$Filter"
-               id="userPropertiesSection"
-               tab="properties.tab">
-         </propertySection>
-   </propertySections>     
-</extension>
-
-
-
-
+### MyCustomUserPropertiesSection ####-----------------------------------
 
 </plugin>

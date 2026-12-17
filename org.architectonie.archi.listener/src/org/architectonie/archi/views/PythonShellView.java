@@ -24,7 +24,7 @@ import org.python.core.PyFile;
 import org.python.util.PythonInterpreter;
 
 /**
- * View RCP « Python (Artec) » — FEAT_31 - Python Shell Integration.
+ * View RCP « Python - Artec » — FEAT_31 - Python Shell Integration.
  *
  * Interpréteur <b>Jython embarqué in-process</b> (jar lib/jython-standalone-2.7.4.jar
  * du Bundle-ClassPath), donc même mémoire que le RCP : accès direct aux entités
@@ -53,10 +53,11 @@ public class PythonShellView extends ViewPart {
 
 	@Override
 	public void createPartControl(Composite parent) {
+        setPartName("Python - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
 		parent.setLayout(new GridLayout(1, false));
 
 		Label title = new Label(parent, SWT.WRAP);
-		title.setText("Python (Artec) — FEAT_31 — Jython embarqué in-process (accès modèle Archi)");
+		title.setText("Python - Artec — #FEAT_31 — Jython embarqué in-process (accès modèle Archi)");
 		title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		output = new StyledText(parent, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL | SWT.READ_ONLY);

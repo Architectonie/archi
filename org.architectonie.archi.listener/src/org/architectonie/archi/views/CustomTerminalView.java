@@ -11,6 +11,7 @@ public class CustomTerminalView extends ViewPart implements IArtecViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
+        setPartName("Terminal - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
         parent.setLayout(new FillLayout());
 
         // Ouvrir le terminal intégré d'Eclipse

@@ -46,11 +46,12 @@ public class JShellView extends ViewPart {
 
 	@Override
 	public void createPartControl(Composite parent) {
+        setPartName("JShell - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
 		parent.setLayout(new GridLayout(1, false));
 
 		Label title = new Label(parent, SWT.WRAP);
 		// FEAT_30 : classpath = celui du bundle (artec-*) + mémoire RCP partagée
-		title.setText("JShell embarqué (FEAT_30) — in-process, accès aux entités du modèle Archi");
+		title.setText("JShell embarqué (#FEAT_30) — in-process, accès aux entités du modèle Archi");
 		title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		output = new StyledText(parent, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL | SWT.READ_ONLY);

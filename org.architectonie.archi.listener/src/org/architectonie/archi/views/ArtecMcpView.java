@@ -33,6 +33,12 @@ import org.eclipse.ui.part.ViewPart;
  * ({@link #dispose()}), le polling est arrêté (bonne commande de retrait).
  *
  * Si FEAT_032 est désactivée, la vue affiche un message et ne démarre rien.
+ *
+ * <p>Concept « ArcConsole » ({@code org.architectonie.archi.views.console}) : la barre de filtre
+ * est un {@code ArcConsoleFilterBar} partagé (même ergonomie que « Mon Logger » : placeholder
+ * how-to, Entrée = Filtrer, « × », historique ↑/↓, debounce 800 ms, liseré au focus),
+ * les couleurs viennent de {@code ArcConsolePalette}, la logique de filtrage de
+ * {@code ArcConsoleFilter}.
  */
 public class ArtecMcpView extends ViewPart {
 
@@ -48,7 +54,9 @@ public class ArtecMcpView extends ViewPart {
 
     private StyledText log;
     private StyledText input;      // barre de commande interactive (comme JShell/Python) — StyledText = fond fiable
-    private StyledText filterText; // filtre texte d'affichage des lignes — StyledText = fond fiable
+    /** Concept « ArcConsole » : barre de filtre partagée (placeholder, Entrée, ↑/↓, ×, debounce, couleurs). */
+    private org.architectonie.archi.views.console.ArcConsoleFilterBar consoleFilterBar;
+    private org.architectonie.archi.views.console.ArcConsolePalette consolePalette;
     private Composite identitiesBar; // liste à checkbox des identités d'agents (filtre par nom)
     private final java.util.Map<String, Button> identityChecks =
             java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
@@ -74,9 +82,8 @@ public class ArtecMcpView extends ViewPart {
     /** Historiques (borne HISTORY_MAX) des commandes et filtres saisis — rappel par ↑/↓ dans le champ. */
     private static final int HISTORY_MAX = 50;
     private final java.util.List<String> commandHistory = new java.util.ArrayList<>();
-    private final java.util.List<String> filterHistory = new java.util.ArrayList<>();
     private int commandHistoryIndex = -1; // -1 = saisie en cours (pas dans l'historique)
-    private int filterHistoryIndex = -1;
+    // (l'historique du filtre vit désormais dans ArcConsoleFilterBar — concept « ArcConsole »)
 
     /** Fonds harmonisés : jaune pâle = filtre + clients, vert pâle = commandes. */
     private org.eclipse.swt.graphics.Color yellowBg;
@@ -85,7 +92,7 @@ public class ArtecMcpView extends ViewPart {
     private org.eclipse.swt.graphics.Color yellowBorderFocus;
     private org.eclipse.swt.graphics.Color greenBorderFocus;
     private org.eclipse.swt.graphics.Color neutralBg; // fond du parent (appartient au parent : jamais disposé ici)
-    private Composite filterFrame; // frame autour de la barre de filtre (liseré jaune au focus)
+    // (le liseré de la barre de filtre est porté par ArcConsoleFilterBar — concept « ArcConsole »)
     private Composite inputFrame;  // frame autour de la barre de commande (liseré vert au focus)
     private Composite rightFrame;  // frame autour du panneau clients (liseré jaune au focus d'une checkbox)
     private org.eclipse.swt.graphics.Color inkFg; // encre foncée (lisible sur les fonds clairs, même en thème sombre)
@@ -104,112 +111,71 @@ public class ArtecMcpView extends ViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
+        setPartName("MCP - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
         // Deux colonnes : gauche = console + commandes, droite = filtre à checkbox des identités (combo-check)
         parent.setLayout(new GridLayout(2, false));
-        yellowBg = new org.eclipse.swt.graphics.Color(parent.getDisplay(), 255, 249, 196); // jaune pâle
-        greenBg = new org.eclipse.swt.graphics.Color(parent.getDisplay(), 224, 247, 229);  // vert pâle
-        yellowBorderFocus = new org.eclipse.swt.graphics.Color(parent.getDisplay(), 245, 127, 23); // jaune soutenu au focus
-        greenBorderFocus = new org.eclipse.swt.graphics.Color(parent.getDisplay(), 46, 125, 50);   // vert soutenu au focus
-        inkFg = new org.eclipse.swt.graphics.Color(parent.getDisplay(), 33, 33, 33);
-        hintFg = new org.eclipse.swt.graphics.Color(parent.getDisplay(), 120, 120, 120); // placeholder
-        neutralBg = parent.getBackground(); // liseré invisible par défaut (ne PAS disposer : appartient au parent)
+        // Concept « ArcConsole » : palette partagée (couleurs + filtre) — une seule création de couleurs
+        consolePalette = new org.architectonie.archi.views.console.ArcConsolePalette(parent);
+        yellowBg = consolePalette.yellowBg;
+        greenBg = consolePalette.greenBg;
+        yellowBorderFocus = consolePalette.yellowBorderFocus;
+        greenBorderFocus = consolePalette.greenBorderFocus;
+        inkFg = consolePalette.inkFg;
+        hintFg = consolePalette.hintFg;
+        neutralBg = consolePalette.neutralBg; // liseré invisible par défaut (ne PAS disposer : appartient au parent)
         Composite left = new Composite(parent, SWT.NONE);
         left.setLayout(new GridLayout(1, false));
         left.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
-        // En-tête : titre + label de port + bouton discret d'autodiagnostic
+        // En-tête : bloc gauche (titre + port + CPU, le titre absorbe l'espace libre)
+        // + bloc droit (boutons) toujours dimensionné à sa largeur préférée, jamais rogné
         Composite header = new Composite(left, SWT.NONE);
-        header.setLayout(new GridLayout(5, false));
+        header.setLayout(new GridLayout(2, false));
         header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        Label title = new Label(header, SWT.NONE);
-        title.setText("Artec MCP — serveur MCP (FEAT_032)");
+        Composite headerLeft = new Composite(header, SWT.NONE);
+        headerLeft.setLayout(new GridLayout(3, false));
+        headerLeft.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        Label title = new Label(headerLeft, SWT.NONE);
+        title.setText("MCP - Artec — serveur MCP (#FEAT_032)");
         title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        portLabel = new Label(header, SWT.NONE);
+        portLabel = new Label(headerLeft, SWT.NONE);
         portLabel.setText("port : —");
         portLabel.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
-        cpuLabel = new Label(header, SWT.NONE);
+        cpuLabel = new Label(headerLeft, SWT.NONE);
         cpuLabel.setText("CPU : —");
         cpuLabel.setToolTipText("Charge CPU système — sous " + (int) (CPU_FAST_THRESHOLD * 100) + " % le polling passe à 10 s");
         cpuLabel.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
-        Button doctorButton = new Button(header, SWT.PUSH);
+        Composite headerRight = new Composite(header, SWT.NONE);
+        headerRight.setLayout(new GridLayout(2, false));
+        headerRight.setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, false, false));
+        Button doctorButton = new Button(headerRight, SWT.PUSH);
         doctorButton.setText("Doctor");
         doctorButton.setToolTipText("Autodiagnostic MCP (Iridium + HTTP loopback)");
         doctorButton.addListener(SWT.Selection, e -> runDoctor());
-        Button cleanButton = new Button(header, SWT.PUSH);
+        Button cleanButton = new Button(headerRight, SWT.PUSH);
         cleanButton.setText("Clean ½");
         cleanButton.setToolTipText("Clean 1/2 du journal des sollicitations (supprime la moitié la plus ancienne)");
         cleanButton.addListener(SWT.Selection, e -> runCleanHalf());
-        // Bouton Start/Stop du serveur MCP (la fermeture de la vue n'éteint PAS le serveur)
-        serverButton = new Button(header, SWT.PUSH);
-        serverButton.setToolTipText("Démarrer/arrêter le serveur MCP (indépendant de la vue)");
-        serverButton.addListener(SWT.Selection, e -> toggleServer());
         log = new StyledText(left, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.READ_ONLY);
         log.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+        // Concept « ArcConsole » : Ctrl+F = recherche (presse-papiers ou saisie dans le filtre)
+        log.addListener(SWT.KeyDown, e -> {
+            if ((e.stateMask & SWT.CTRL) != 0 && (e.keyCode == 'f' || e.keyCode == 'F')) {
+                e.doit = false;
+                if (consoleFilterBar != null) {
+                    consoleFilterBar.focusAndSearchFromClipboard();
+                }
+            }
+        });
         // police à chasse fixe indispensable pour les tableaux alignés (models, journal…)
         log.setFont(org.eclipse.jface.resource.JFaceResources.getTextFont());
 
-        // Barre de filtre texte (+ bouton discret « × » clean filtre + historique ↑/↓)
-        // Frame jaune (liseré) autour de la zone : le composite peint même en thème sombre natif
-        filterFrame = new Composite(left, SWT.NONE);
-        GridLayout filterFrameLayout = new GridLayout(1, false);
-        filterFrameLayout.marginWidth = 2;
-        filterFrameLayout.marginHeight = 2;
-        filterFrame.setLayout(filterFrameLayout);
-        filterFrame.setBackground(neutralBg); // liseré invisible tant que la barre n'a pas le focus
-        filterFrame.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        Composite filterBar = new Composite(filterFrame, SWT.NONE);
-        filterBar.setLayout(new GridLayout(3, false));
-        filterBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        filterBar.setBackground(yellowBg);
-        filterText = new StyledText(filterBar, SWT.BORDER | SWT.SINGLE); // rendu custom : fond fiable partout
-        filterText.setBackground(yellowBg);
-        filterText.setForeground(inkFg);
-        filterText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-        filterText.setToolTipText("Filtre: texte, 'externe', 'interne' (vide = tout) — ↑/↓ = historique");
-        attachPlaceholder(filterText, "Filtre: texte, 'externe', 'interne' (vide = tout) — ↑/↓ = historique");
-        filterText.addFocusListener(new org.eclipse.swt.events.FocusAdapter() {
-            @Override public void focusGained(org.eclipse.swt.events.FocusEvent e) {
-                filterFrame.setBackground(yellowBorderFocus); // liseré jaune visible uniquement au focus
-                filterText.redraw(); // masque le placeholder dès le focus
-            }
-            @Override public void focusLost(org.eclipse.swt.events.FocusEvent e) {
-                filterFrame.setBackground(neutralBg); // retour au neutre, indépendant de l'autre barre
-                filterText.redraw(); // réaffiche le placeholder si le champ est vide
-            }
-        });
-        filterText.addListener(SWT.DefaultSelection, e -> {
-            addToHistory(filterHistory, filterText.getText().trim());
-            filterHistoryIndex = -1;
-            applyFilter();
-        }); // Entrée = Filtrer
-        filterText.addListener(SWT.KeyDown, e -> {
-            if (e.keyCode == SWT.ARROW_UP) { recallHistory(filterText, filterHistory, true); e.doit = false; }
-            else if (e.keyCode == SWT.ARROW_DOWN) { recallHistory(filterText, filterHistory, false); e.doit = false; }
-            else if (e.keyCode == SWT.CR || e.keyCode == SWT.KEYPAD_CR) {
-                // Entrée = Filtrer (explicite : DefaultSelection n'est pas fiable sur StyledText selon plateformes)
-                e.doit = false;
-                addToHistory(filterHistory, filterText.getText().trim());
-                filterHistoryIndex = -1;
-                applyFilter();
-            }
-        });
-        Button cleanFilterButton = new Button(filterBar, SWT.PUSH);
-        cleanFilterButton.setText("×");
-        cleanFilterButton.setBackground(yellowBg);
-        cleanFilterButton.setToolTipText("Effacer le filtre (clean filtre)");
-        cleanFilterButton.addListener(SWT.Selection, e -> {
-            filterText.setText("");
-            filterHistoryIndex = -1;
-            applyFilter();
-        });
-        Button filterButton = new Button(filterBar, SWT.PUSH);
-        filterButton.setText("Filtrer");
-        filterButton.setBackground(yellowBg);
-        filterButton.addListener(SWT.Selection, e -> {
-            addToHistory(filterHistory, filterText.getText().trim());
-            filterHistoryIndex = -1;
-            applyFilter();
-        });
+        // Barre de filtre texte — Concept « ArcConsole » (org.architectonie.archi.views.console) :
+        // ArcConsoleFilterBar fournit placeholder how-to, Entrée = Filtrer, « × » clean filtre,
+        // historique ↑/↓, debounce inertiel 800 ms, fond jaune pâle et liseré jaune UNIQUEMENT au focus.
+        consoleFilterBar = new org.architectonie.archi.views.console.ArcConsoleFilterBar(left, consolePalette,
+                f -> applyFilter(f),
+                "Filtre: texte, 'externe', 'interne' (vide = tout) — ↑/↓ = historique");
 
         // Barre de commande interactive (même type que les consoles JShell / Python)
         // (+ bouton discret « × » clean commande + historique ↑/↓) — frame verte (liseré)
@@ -271,25 +237,34 @@ public class ArtecMcpView extends ViewPart {
         rightFrameLayout.marginHeight = 2;
         rightFrame.setLayout(rightFrameLayout);
         rightFrame.setBackground(neutralBg); // liseré invisible par défaut
-        GridData rightFrameGd = new GridData(SWT.FILL, SWT.TOP, false, true);
-        rightFrameGd.widthHint = 304;
+        GridData rightFrameGd = new GridData(SWT.FILL, SWT.FILL, false, true);
+        rightFrameGd.widthHint = 320;  // largeur minimale : libellés « <host>-<user>-archicoop-reentrant ✉NNN » jamais rognés
+        rightFrameGd.heightHint = 180; // hauteur minimale visible même panneau vide
         rightFrame.setLayoutData(rightFrameGd);
         Composite right = new Composite(rightFrame, SWT.NONE);
         right.setLayout(new GridLayout(1, false));
         right.setBackground(yellowBg);
-        GridData rightGd = new GridData(SWT.FILL, SWT.TOP, false, true);
-        rightGd.widthHint = 300; // assez large pour « <host>-<user>-archicoop-reentrant  ✉NNN »
+        GridData rightGd = new GridData(SWT.FILL, SWT.FILL, true, true); // le panneau jaune remplit toute la colonne
+        rightGd.widthHint = 312;
         right.setLayoutData(rightGd);
         Label idLabel = new Label(right, SWT.NONE);
         idLabel.setText("Identités des Clients :");
         idLabel.setBackground(yellowBg);
-        idLabel.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, true, false));
+        idLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         identitiesBar = new Composite(right, SWT.NONE);
         identitiesBar.setLayout(new GridLayout(1, false)); // vertical : une checkbox par ligne
         identitiesBar.setBackground(yellowBg);
-        GridData barGd = new GridData(SWT.FILL, SWT.TOP, true, true);
-        barGd.widthHint = 290;
+        GridData barGd = new GridData(SWT.FILL, SWT.FILL, true, true);
+        barGd.widthHint = 300;
+        barGd.heightHint = 120; // zone minimale même sans identité
         identitiesBar.setLayoutData(barGd);
+        // Bouton Start/Stop du serveur MCP à part, côté panel des clients (la fermeture de la vue n'éteint PAS le serveur)
+        serverButton = new Button(right, SWT.PUSH);
+        serverButton.setText("▶ Start serveur"); // libellé posé dès la création : jamais un bouton vide/rogné
+        serverButton.setBackground(yellowBg);
+        serverButton.setToolTipText("Démarrer/arrêter le serveur MCP (indépendant de la vue)");
+        serverButton.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false)); // pleine largeur du panneau
+        serverButton.addListener(SWT.Selection, e -> toggleServer());
 
         if (!ArcFeatures.isActive(ArcFeatureId.FEAT_032_MCP_ACP)) {
             append("FEAT_032 désactivée : serveur MCP non démarré (toggle via ArcFeatures.setActive).");
@@ -481,28 +456,6 @@ public class ArtecMcpView extends ViewPart {
         }
     }
 
-    /** Rappel d'une entrée d'historique dans le champ de filtre (↑ = plus récente, ↓ = plus ancienne). */
-    private void recallHistory(StyledText field, java.util.List<String> hist, boolean up) {
-        if (hist.isEmpty()) {
-            return;
-        }
-        if (up) {
-            filterHistoryIndex = filterHistoryIndex < 0 ? hist.size() - 1 : Math.max(0, filterHistoryIndex - 1);
-        } else {
-            if (filterHistoryIndex < 0) {
-                return;
-            }
-            filterHistoryIndex++;
-            if (filterHistoryIndex >= hist.size()) { // retour à une saisie vide
-                filterHistoryIndex = -1;
-                field.setText("");
-                return;
-            }
-        }
-        field.setText(hist.get(filterHistoryIndex));
-        field.setSelection(field.getText().length());
-    }
-
     /** Rappel d'une commande précédente dans la barre de commande (↑/↓), comme un shell. */
     private void recallCommandHistory(boolean up) {
         if (commandHistory.isEmpty()) {
@@ -593,7 +546,12 @@ public class ArtecMcpView extends ViewPart {
             case "doctor" -> "doctor: " + interactiveClient.doctor();
             case "tools" -> "tools: " + interactiveClient.listTools().stream()
                     .map(t -> String.valueOf(t.get("name"))).toList();
-            case "models" -> renderModelsTable();
+            case "models" -> {
+                // resync avant rendu : la commande models reflète toujours les modèles
+                // réellement ouverts/modifiés dans Archi (FEAT_033)
+                ArcMcpServerLifecycle.getInstance().resync();
+                yield renderModelsTable();
+            }
             case "interactions" -> "interactions: " + interactiveClient.callTool("interactions", Map.of());
             case "call" -> parts.length > 1
                     ? "call " + parts[1] + " -> " + interactiveClient.callTool(parts[1], Map.of())
@@ -629,6 +587,7 @@ public class ArtecMcpView extends ViewPart {
                     check = new Button(identitiesBar, SWT.CHECK);
                     check.setSelection(true);
                     check.setBackground(yellowBg); // harmonisation : panneau clients en jaune pâle
+                    check.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false)); // libellé sur toute la largeur
                     check.setToolTipText(name); // identité complète
                     check.addFocusListener(new org.eclipse.swt.events.FocusAdapter() {
                         @Override public void focusGained(org.eclipse.swt.events.FocusEvent e) {
@@ -701,9 +660,14 @@ public class ArtecMcpView extends ViewPart {
         return true;
     }
 
-    /** Applique le filtre saisi (vide = tout afficher) en ré-affichant le buffer de lignes. */
+    /** Applique le filtre courant de la barre « ArcConsole » (appelé aussi après changement de checkbox identité). */
     private void applyFilter() {
-        String f = filterText.getText().trim().toLowerCase();
+        applyFilter(consoleFilterBar != null ? consoleFilterBar.getFilter() : "");
+    }
+
+    /** Applique le filtre saisi (vide = tout afficher) en ré-affichant le buffer de lignes. */
+    private void applyFilter(String filter) {
+        String f = filter == null ? "" : filter.trim().toLowerCase();
         currentFilter = f; // lu ensuite par append() depuis les threads worker : volatile, jamais de widget ici
         Display display = Display.getDefault();
         if (display == null || display.isDisposed()) {
@@ -755,6 +719,13 @@ public class ArtecMcpView extends ViewPart {
                         client.setBearerToken(token);
                         ArcIridiumManager.getInstance().getExecutorManager().execute(() -> {
                             try {
+                                // FEAT_033 : resynchronise le registre avec les modèles réellement
+                                // ouverts dans Archi à chaque cycle de poll (métadonnées à jour)
+                                org.artec.archi.model.ArcArchiModelRegistry.ResyncReport rep =
+                                        ArcMcpServerLifecycle.getInstance().resync();
+                                if (!rep.added().isEmpty() || !rep.removed().isEmpty()) {
+                                    append("resync registre modèles (FEAT_033): " + rep);
+                                }
                                 Map<String, Object> report = client.doctor();
                                 Object status = report.get("status");
                                 if (!"OK".equals(status)) {
@@ -878,7 +849,10 @@ public class ArtecMcpView extends ViewPart {
     }
 
     private void append(String line) {
-        String stamped = LocalTime.now().withNano(0) + "  " + line;
+        // Chaque ligne d'un bloc multi-lignes (tableaux « models »…) est estampillée individuellement,
+        // sinon seule la 1ʳᵉ ligne est décalée → en-têtes de tableaux désalignés.
+        String stamp = LocalTime.now().withNano(0) + "  ";
+        String stamped = stamp + line.replace("\n", "\n" + stamp);
         allLines.add(stamped);
         // JAMAIS de lecture de widget SWT ici (append tourne aussi sur les threads Iridium) :
         // on utilise la copie volatile du filtre + la liste cochée, posées côté thread UI.
@@ -913,6 +887,9 @@ public class ArtecMcpView extends ViewPart {
             }
         }
         // neutralBg appartient au parent : jamais disposé ici
+        if (consolePalette != null) {
+            consolePalette.dispose();
+        }
         super.dispose();
     }
 

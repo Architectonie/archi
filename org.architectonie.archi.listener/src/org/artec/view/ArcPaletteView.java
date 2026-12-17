@@ -19,6 +19,7 @@ public class ArcPaletteView extends ViewPart implements IArtecViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
+        setPartName("Palette - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
         // 1. Initialiser la fabrique de palette
         paletteFactory = new ArcPaletteFactory();
 
