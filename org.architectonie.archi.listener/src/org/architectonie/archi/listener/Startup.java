@@ -2,10 +2,19 @@ package org.architectonie.archi.listener;
 
 
 import org.apache.commons.logging.Log;
+import com.archimatetool.editor.model.IEditorModelManager;
+import com.archimatetool.model.IArchimateModel;
+import com.archimatetool.model.IProfile;
 import org.architectonie.archi.proprio.commander.MyPropertySheetListener;
 import org.architectonie.archi.views.IArtecViewPart;
 import org.artec.activators.ArcIWindowListenerImpl;
 import org.artec.activators.ArcPluginLogger;
+import org.artec.doma.ArcArchiProfileUtils;
+import org.artec.doma.arcon.ArcProjectWorkPackage;
+import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.aaa.one.ArcJiraEvent;
+import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
+import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFileArtefact;
 import org.artec.activators.ArcViewPartRegister.ArcPartListener;
 import org.artec.features.time.AddJourneyAndMonthAndYearOnTimeLineAction;
 import org.artec.features.time.AddJourneyOnTimeLineAction;
@@ -104,6 +113,25 @@ public class Startup implements IStartup {
 		// Plumber
 
 		// extension_plumber(workbench);
+
+		// ____________________________________________________________________
+		// Profils Artec "externes" (entités propres au plugin Architectonie) :
+		// enregistrés dans le module artec-archi via le hook ArcArchiProfileUtils.registerExtraProfile
+		// pour être attribués à chaque nouveau modèle, sans dupliquer la classe utilitaire.
+		registerExtraArtecProfiles();
+
+		// À l'ouverture de chaque modèle (créé ou ouvert), s'assurer que les profils Artec
+		// (stereotypes + icônes) y sont déclarés — les manquants sont ajoutés une seule fois.
+		// Couvre aussi les modèles déjà ouverts au démarrage de la session.
+		Display.getDefault().asyncExec(() -> {
+			IEditorModelManager modelManager = IEditorModelManager.INSTANCE;
+			modelManager.addPropertyChangeListener(new ArchiModelPropertyListener());
+			for (IArchimateModel m : modelManager.getModels()) {
+				if (m != null) {
+					ArcArchiProfileUtils.ensureProfilesOnModel(m);
+				}
+			}
+		});
 
 		// ____________________________________________________________________
 		// Porcelain
@@ -427,6 +455,28 @@ public class Startup implements IStartup {
 //			}
 //		});
 //	}
+
+	// Profils d'entités propres au plugin Architectonie (WP, JIRA, artefacts observés,
+	// TechnicalProcess) : créés une seule fois, enregistrés dans le module artec-archi via
+	// ArcArchiProfileUtils.registerExtraProfile, et référencés par ArcProfileDecoratorUtils.
+	public static final IProfile ARC_PROFILE__WP = new ArcProjectWorkPackage().createArcOnPrimaryProfile();
+	public static final IProfile ARC_PROFILE__JIRA = new ArcJiraEvent().createArcOnPrimaryProfile();
+	public static final IProfile ARC_PROFILE__ARTEFACT_SIMPLE_FILE_OBSERVED = new ArcSimplObservedFileArtefact().createArcOnPrimaryProfile();
+	public static final IProfile ARC_PROFILE__ARTEFACT_SIMPLE_FILE_PERIODIC_OBSERVED = new ArcSimplePeriObservedFileArtefact().createArcOnPrimaryProfile();
+	public static final IProfile ARC_PROFILE__TECHNICAL_PROCESS = new ArcTechnicalProcess().createArcOnPrimaryProfile();
+
+	/**
+	 * Enregistre dans le module artec-archi les profils d'entités propres au plugin
+	 * (WP, JIRA, artefacts observés, TechnicalProcess) : ils seront attribués à chaque
+	 * nouveau modèle par ArcArchiProfileUtils.attributProfilesOnModel, une seule fois par modèle.
+	 */
+	private void registerExtraArtecProfiles() {
+		ArcArchiProfileUtils.registerExtraProfile(ARC_PROFILE__WP);
+		ArcArchiProfileUtils.registerExtraProfile(ARC_PROFILE__JIRA);
+		ArcArchiProfileUtils.registerExtraProfile(ARC_PROFILE__ARTEFACT_SIMPLE_FILE_OBSERVED);
+		ArcArchiProfileUtils.registerExtraProfile(ARC_PROFILE__ARTEFACT_SIMPLE_FILE_PERIODIC_OBSERVED);
+		ArcArchiProfileUtils.registerExtraProfile(ARC_PROFILE__TECHNICAL_PROCESS);
+	}
 
 	/**
 	 * To address dynamic View registration and Menu Consolidation

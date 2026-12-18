@@ -63,27 +63,27 @@ public class ArcProfileDecoratorUtils {
 			// Appliquer la décoration en fonction du profil
 			IProfile mainProfile = matchingProfiles.get(0);
 			String profileName = mainProfile.getName();
-			if (profileName == ArcArchiProfileUtils.ARC_PROFILE__FEATURE.getName()) {
+			if (profileName.equals(ArcArchiProfileUtils.ARC_PROFILE__FEATURE.getName())) {
 				ArcLightArcOnArchiElement newArcon = ArcFeature.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
-			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__TECHNICAL_PROCESS.getName()) {
+			} else if (profileName.equals(org.architectonie.archi.listener.Startup.ARC_PROFILE__TECHNICAL_PROCESS.getName())) {
 				ArcLightArcOnArchiElement newArcon = ArcTechnicalProcess.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
-			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_OBSERVED.getName()) {
+			} else if (profileName.equals(org.architectonie.archi.listener.Startup.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_OBSERVED.getName())) {
 				isObserved = true;
 				ArcLightArcOnArchiElement newArcon = ArcSimplObservedFileArtefact.createArcon(concept, (IDiagramModelArchimateObject)dmao);
 	
-			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_PERIODIC_OBSERVED.getName()) {
+			} else if (profileName.equals(org.architectonie.archi.listener.Startup.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_PERIODIC_OBSERVED.getName())) {
 				isObserved = true;
 				ArcSimplePeriObservedFileArtefact newArcon = ArcSimplePeriObservedFileArtefact.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
-			} else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__WP.getName()) {
+			} else if (profileName.equals(org.architectonie.archi.listener.Startup.ARC_PROFILE__WP.getName())) {
 				ArcProjectWorkPackage newWP = ArcProjectWorkPackage.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
 			}
 			// @FEAT_0013 - Support des 'Journey'
-			else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__JOURNEY.getName()) {
+			else if (profileName.equals(ArcArchiProfileUtils.ARC_PROFILE__JOURNEY.getName())) {
 				isTaskabled = true;
 				ArcJourney newJ = ArcControllerOfJourney.updateArconView((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
 			}
 			// @FEAT_0013 - Support des 'ArctTask'
-			else if (profileName == ArcArchiProfileUtils.ARC_PROFILE__TASK.getName()) {
+			else if (profileName.equals(ArcArchiProfileUtils.ARC_PROFILE__TASK.getName())) {
 				isTaskabled = true;
 				ArcTask newTask = ArcControllerOfTask.updateArconView((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
 			}

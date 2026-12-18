@@ -30,7 +30,7 @@ public class ArcModel extends ArcLightArcOnArchimateModel {
 	 */
 	public ArcModel(IArchimateModel model) {
 		super(model);
-		ArcArchiProfileUtils.attributProfilesOnArcModel(this);
+		ArcArchiProfileUtils.attributProfilesOnModel(getArchimateModel()); // le ArcModel du listener n'est pas celui du module : on attribue sur le IArchimateModel sous-jacent
 		this.synchronizeAllProperties();
 	}
 
