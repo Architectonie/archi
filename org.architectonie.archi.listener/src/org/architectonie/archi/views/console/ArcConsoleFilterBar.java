@@ -12,6 +12,7 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
+import org.artec.archi.console.FilterKeyword;
 
 /**
  * Concept « ArcConsole » — barre de filtre réutilisable, même ergonomie dans toutes les

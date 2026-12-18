@@ -1,6 +1,6 @@
 package org.architectonie.archi.proprio.commander;
 
-import org.architectonie.archi.views.console.ArcConsoleFilter;
+import org.artec.archi.console.ArcConsoleFilter;
 
 import org.architectonie.archi.listener.ui.MyIArchiImages;
 

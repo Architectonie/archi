@@ -9,7 +9,7 @@ import java.util.List;
 import org.apache.commons.logging.Log;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.hexa.python.ExaPythonMain;
-import org.architectonie.archi.views.console.ArcConsoleFilter;
+import org.artec.archi.console.ArcConsoleFilter;
 import org.architectonie.archi.views.console.ArcConsoleFilterBar;
 import org.architectonie.archi.views.console.ArcConsolePalette;
 import org.eclipse.swt.SWT;

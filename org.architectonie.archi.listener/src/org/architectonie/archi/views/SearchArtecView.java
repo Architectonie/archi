@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.artec.activators.ArcPluginLogger;
-import org.architectonie.archi.views.console.ArcConsoleFilter;
+import org.artec.archi.console.ArcConsoleFilter;
 import org.architectonie.archi.views.console.ArcConsoleFilterBar;
 import org.architectonie.archi.views.console.ArcConsolePalette;
 import org.eclipse.jface.viewers.ColumnLabelProvider;
@@ -133,7 +133,7 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
         // Barre de filtre « ArcConsole » : Entrée = lancer la recherche, ↑/↓ = historique, Ctrl+F = presse-papiers
         filterBar = new ArcConsoleFilterBar(searchRow, consolePalette,
                 (ArcConsoleFilterBar.FilterListener) f -> runSearch(f),
-                org.architectonie.archi.views.console.FilterSyntaxHelp.help() + " — #FEAT_034");
+                org.artec.archi.console.FilterSyntaxHelp.help() + " — #FEAT_034");
         filterBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         // @propriété connue -> highlight jaune gras ; en construction -> orange clair non gras.
         // Le cache est dynamique : recalculé si vide (vue ouverte avant les modèles) et à chaque
@@ -736,7 +736,7 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
             }
         }
         return line.length() > 0
-                && org.architectonie.archi.views.console.ArcConsoleFilter.matchesExpression(line.toString(), query);
+                && org.artec.archi.console.ArcConsoleFilter.matchesExpression(line.toString(), query);
     }
 
     /** Lance la recherche sur tous les modèles ouverts (forêt des modèles du IEditorModelManager). */

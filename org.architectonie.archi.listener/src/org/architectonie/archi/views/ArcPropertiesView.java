@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.artec.activators.ArcPluginLogger;
 import org.architectonie.archi.proprio.ArcPropertiesEmitGraft;
-import org.architectonie.archi.views.console.ArcConsoleFilter;
+import org.artec.archi.console.ArcConsoleFilter;
 import org.architectonie.archi.views.console.ArcConsoleFilterBar;
 import org.architectonie.archi.views.console.ArcConsolePalette;
 import org.eclipse.jface.viewers.CellEditor;
@@ -97,6 +97,15 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		table.setHeaderVisible(true);
 		table.setLinesVisible(true);
 		table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+		// Garantie de coloration : SetData est émis à CHAQUE (re)création/rebinding d'un
+		// TableItem (tri par en-tête, refresh du filtre, setInput, ...) => les couleurs par
+		// cellule sont toujours réappliquées, où que le refresh parte de.
+		table.addListener(SWT.SetData, e -> {
+			if (e.item instanceof TableItem item && item.getData() instanceof IProperty p) {
+				applyCellColor(item, 0, p.getKey());
+				applyCellColor(item, 1, p.getValue());
+			}
+		});
 
 		// Toolbox verticale à droite de la table
 		ToolBar toolBar = new ToolBar(tableRow, SWT.FLAT | SWT.VERTICAL);
@@ -231,6 +240,7 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 				sortDirection = 1;
 			}
 			propsViewer.refresh();
+			applyCellColors(); // le refresh recrée les TableItem : on recolore après tri
 		});
 		col.setLabelProvider(new ColumnLabelProvider() {
 			@Override
