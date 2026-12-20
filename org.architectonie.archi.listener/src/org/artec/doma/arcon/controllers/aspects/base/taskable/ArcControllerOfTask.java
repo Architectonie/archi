@@ -4,7 +4,10 @@ import java.util.NoSuchElementException;
 
 import org.apache.commons.logging.Log;
 import org.artec.activators.ArcPluginLogger;
+import org.artec.doma.arcon.aaa.one.ArcTaskEvent;
+import org.artec.doma.arcon.aspects.base.taskable.ArcJourney;
 import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
+import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.base.ArcArchimateModelUtils;
 import org.eclipse.jface.action.Action;
 
@@ -65,6 +68,53 @@ public class ArcControllerOfTask {
 		}
 		return lightArcon;
 	}
+
+	/**
+	 * Étape 2.2 : applique la présentation propre au sous-type Taskable détecté.
+	 * Le même dispatch est utilisé par le décorateur de profil et par l'action de
+	 * complétion, afin qu'une Journey ou un TaskEvent ne soit jamais repeint comme
+	 * une ArcTask générique.
+	 *
+	 * @return true si un sous-type Taskable a été pris en charge
+	 */
+	public static boolean updateTaskableArconView(IArchimateConcept concept,
+			IDiagramModelArchimateComponent dmac) {
+		if (concept == null) {
+			return false;
+		}
+		Class<?> taskHandler = IArcTaskAble.isAbleViaSubArcType(concept);
+		if (taskHandler == null) {
+			return false;
+		}
+
+		if (taskHandler == ArcJourney.class) {
+			if (concept instanceof IArchimateElement element
+					&& dmac instanceof IDiagramModelArchimateObject dmo) {
+				ArcControllerOfJourney.updateArconView(element, dmo);
+				return true;
+			}
+			return false;
+		}
+
+		// ArcTaskEvent n'a pas encore de contrôleur dédié (point 1.4) : sa
+		// présentation historique est reprise de ArcArchiDiagramModelFactory.
+		if (concept instanceof ArcTaskEvent
+				|| IArcTaskAble.hasProfile(concept, IArcTaskAble.PROFILE_ARC_TASK_EVENT)) {
+			if (dmac instanceof IDiagramModelArchimateObject dmo) {
+				dmo.setFillColor("#A55BF0");
+				dmo.setLineColor("#441A6E");
+				dmo.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);
+				dmo.setLineWidth(3);
+			}
+			return true;
+		}
+
+		if (taskHandler == ArcTask.class) {
+			updateArconView(concept, dmac);
+			return true;
+		}
+		return false;
+	}
 	
 	// --- Action pour rafraîchir UNIQUEMENT le DMO sélectionné ---
 	static public class CompletingTaskAction extends Action {
@@ -81,7 +131,7 @@ public class ArcControllerOfTask {
 			if (selectedComponent != null) {
 				LOGGER.info("Auto-Completion of " + selectedComponent.getName());
 				ArcTask.setArobasedProperty(selectedComponent.getArchimateConcept(), ArcTask.PROPERTY_TASK_COMPLETED, "100%");
-				ArcControllerOfTask.updateArconView(selectedComponent.getArchimateConcept(), selectedComponent);
+				ArcControllerOfTask.updateTaskableArconView(selectedComponent.getArchimateConcept(), selectedComponent);
 			} else {
 				LOGGER.warn("Aucun DMO sélectionné pour le rafraîchissement");
 			}

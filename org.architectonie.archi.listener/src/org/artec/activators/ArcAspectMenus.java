@@ -1,6 +1,11 @@
 package org.artec.activators;
 
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.eclipse.jface.action.IContributionItem;
@@ -9,6 +14,7 @@ import org.eclipse.jface.action.MenuManager;
 
 import org.artec.doma.arcon.aspects.base.observable.abs.IArcResourceSimplObservable;
 import org.artec.doma.arcon.aspects.base.riskable.abs.IArcRiskable;
+import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 
 /**
  * Registre partagé des sous-menus d'aspect de "Local Aspects" :
@@ -47,11 +53,15 @@ public final class ArcAspectMenus {
 	/** Labels des menus d'actions, enregistrés par clé d'aspect (marqueur de properties). */
 	private static final Map<String, String> ACTION_LABELS = new HashMap<>();
 
+	/** Priorités futures des aspects : valeur plus petite = menu plus à gauche. Défaut 0 pour tous. */
+	private static final Map<String, Integer> ASPECT_PRIORITIES = new HashMap<>();
+
 	static {
 		// Libellés portés par les interfaces d'aspect (unification "@ X @" pour les menus d'actions).
 		registerAspectActionLabel("risk", IArcRiskable.ASPECT_MENU_LABEL);      // "@ Risk @"
 		registerAspectActionLabel("obs", IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE); // "@ Observable @"
 		registerAspectActionLabel("adr", org.artec.doma.arcon.aspects.base.adr.base.ArcAdrAspect.ASPECT_MENU_LABEL); // "@ ADR @"
+		registerAspectActionLabel(IArcTaskAble.ASPECT_KEY, IArcTaskAble.ASPECT_MENU_LABEL); // "as @ Task @"
 	}
 
 	private ArcAspectMenus() {
@@ -143,6 +153,116 @@ public final class ArcAspectMenus {
 				org.artec.doma.arcon.ArcGenericArchifieds.DEFAULT_VALUED_PROPERTIES_SUBMENU, menuId);
 		parent.add(created);
 		return created;
+	}
+
+	/**
+	 * Réserve une priorité à un aspect pour les tris futurs. Tous les aspects ont
+	 * actuellement la priorité 0 : le tri est donc alphabétique. Une valeur plus
+	 * petite place l'aspect plus à gauche, à nom d'aspect égal.
+	 *
+	 * @param aspectKey clé stable de l'aspect, ou nom legacy normalisable (ex. "task")
+	 * @param priority priorité numérique, sans borne imposée
+	 */
+	public static void registerAspectPriority(String aspectKey, int priority) {
+		if (aspectKey == null || aspectKey.isBlank()) {
+			throw new IllegalArgumentException("La clé d'aspect ne peut pas être vide");
+		}
+		ASPECT_PRIORITIES.put(normalizedAspectName(aspectKey), priority);
+	}
+
+	/**
+	 * Trie les sous-menus d'un parent « Local Aspects » ou « Global Aspects ».
+	 * <ul>
+	 *   <li>priorité croissante (0 pour tous actuellement), puis nom d'aspect
+	 *       normalisé alphabétiquement, puis libellé et id pour un ordre déterministe ;</li>
+	 *   <li>les menus standards et legacy sont triés dans leurs emplacements existants ;</li>
+	 *   <li>{@code ..default-valued properties..} et {@code o Refatoe o}, ainsi que
+	 *       les actions et autres contributions non-menu, conservent leur position.</li>
+	 * </ul>
+	 * L'appel est idempotent : aucun item n'est reconstruit si l'ordre est déjà correct.
+	 */
+	public static void sortAspectMenus(IMenuManager parent) {
+		if (parent == null) {
+			return;
+		}
+		IContributionItem[] items = parent.getItems();
+		List<MenuManager> sortedMenus = new ArrayList<>();
+		for (IContributionItem item : items) {
+			if (isSortableAspectMenu(item)) {
+				sortedMenus.add((MenuManager) item);
+			}
+		}
+		if (sortedMenus.size() < 2) {
+			return;
+		}
+
+		Comparator<MenuManager> order = Comparator
+				.comparingInt(ArcAspectMenus::aspectPriority)
+				.thenComparing(menu -> normalizedAspectName(menu.getMenuText()))
+				.thenComparing(MenuManager::getMenuText,
+						Comparator.nullsFirst(Comparator.naturalOrder()))
+				.thenComparing(MenuManager::getId,
+						Comparator.nullsFirst(Comparator.naturalOrder()));
+		sortedMenus.sort(order);
+
+		boolean changed = false;
+		int sortedIndex = 0;
+		for (IContributionItem item : items) {
+			if (isSortableAspectMenu(item) && item != sortedMenus.get(sortedIndex++)) {
+				changed = true;
+				break;
+			}
+		}
+		if (!changed) {
+			return;
+		}
+
+		parent.removeAll();
+		sortedIndex = 0;
+		for (IContributionItem item : items) {
+			parent.add(isSortableAspectMenu(item) ? sortedMenus.get(sortedIndex++) : item);
+		}
+	}
+
+	/** Dans un parent d'aspects, tout sous-menu non structurel est triable. */
+	private static boolean isSortableAspectMenu(IContributionItem item) {
+		if (!(item instanceof MenuManager menu)) {
+			return false;
+		}
+		String id = menu.getId();
+		return !DEFAULT_VALUED_PROPERTIES_MENU_ID.equals(id)
+				&& !ArcRefactorMenu.REFACTOR_MENU_ID.equals(id);
+	}
+
+	private static int aspectPriority(MenuManager menu) {
+		return ASPECT_PRIORITIES.getOrDefault(aspectKeyOf(menu), 0);
+	}
+
+	private static String aspectKeyOf(MenuManager menu) {
+		String id = menu.getId();
+		if (id != null) {
+			if (id.startsWith(MENU_ID_PREFIX)) {
+				return normalizedAspectName(id.substring(MENU_ID_PREFIX.length()));
+			}
+			if (id.startsWith(ACTIVATOR_MENU_ID_PREFIX)) {
+				return normalizedAspectName(id.substring(ACTIVATOR_MENU_ID_PREFIX.length()));
+			}
+		}
+		return normalizedAspectName(menu.getMenuText());
+	}
+
+	/** Clé alphabétique : casse/accents/pictogrammes ignorés, préfixe « as » retiré. */
+	static String normalizedAspectName(String label) {
+		if (label == null) {
+			return "";
+		}
+		String normalized = Normalizer.normalize(label, Normalizer.Form.NFD)
+				.replaceAll("\\p{M}+", "")
+				.toLowerCase(Locale.ROOT)
+				.replaceAll("[^\\p{L}\\p{N}]+", " ")
+				.trim()
+				.replaceAll("\\s+", " ");
+		return normalized.startsWith("as ") ? normalized.substring(3) : normalized;
 	}
 
 	/** Recherche un sous-menu par id dans un menu parent (IMenuManager n'expose pas findMenuUsingId). */

@@ -8,12 +8,6 @@ import org.artec.doma.base.ArcArchiProperties;
 import org.artec.doma.base.ArcArconUtils;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.impl.EClassImpl;
-import org.soe.accroc.Date;
-import org.soe.accroc.IAccrocheur;
-import org.soe.accroc.IProject;
-import org.soe.accroc.IntervalleDate;
-import org.soe.accroc.PointsImpact;
-import org.soe.accroc.PointsTravail;
 import org.soe.tasking.ITask;
 
 import com.archimatetool.model.IArchimateElement;
@@ -94,47 +88,54 @@ public class ArcTaskEvent extends ImplementationEvent
 		this.task = task;
 		if (task != null) {
 			// Mise à jour des propriétés Archi à partir de la tâche
+			// (contrat ITask à getters String — adapté au plan Task T1/T2, 2026-12-19)
 			setTaskCompleted(task.isCompleted());
-			setTaskDate(task.getDate() != null ? task.getDate().toString() : "");
-			setTaskWorkPoints(task.getWorkPoints() != null ? task.getWorkPoints().toString() : "");
-			setTaskImpactPoints(task.getImpactPoints() != null ? task.getImpactPoints().toString() : "");
-			setTaskInterval(task.getIntervalleDate() != null ? task.getIntervalleDate().toString() : "");
-			setTaskProject(task.getProjet() != null ? task.getProjet().getValeurCanonique() : "");
+			setTaskDate(task.getDate() != null ? task.getDate() : "");
+			setTaskWorkPoints(task.getWorkPoints() != null ? task.getWorkPoints() : "");
+			setTaskImpactPoints(task.getImpactPoints() != null ? task.getImpactPoints() : "");
+			setTaskInterval(task.getInterval() != null ? task.getInterval() : "");
+			setTaskProject(task.getProject() != null ? task.getProject() : "");
 			setTaskService(task.getService());
 			setTaskLabel(task.getLabel());
 			setTaskDetails(task.getDetails());
 		}
 	}
 
-	// Implémentation des méthodes de ITask
+	// Implémentation des méthodes de ITask (contrat à getters String)
 	@Override
 	public boolean isCompleted() {
 		return task != null ? task.isCompleted() : isTaskCompleted();
 	}
 
 	@Override
-	public Date getDate() {
-		return task != null ? task.getDate() : new Date(getTaskDate());
+	public String getDate() {
+		return task != null ? task.getDate() : getTaskDate();
 	}
 
 	@Override
-	public PointsTravail getWorkPoints() {
-		return task != null ? task.getWorkPoints() : PointsTravail.fromString(getTaskWorkPoints());
+	public String getCompletion() {
+		return task != null ? task.getCompletion() : (isTaskCompleted() ? "true" : "");
 	}
 
 	@Override
-	public PointsImpact getImpactPoints() {
-		return task != null ? task.getImpactPoints() : (PointsImpact) IAccrocheur.fromString(getTaskImpactPoints());
+	public String getWorkPoints() {
+		return task != null ? task.getWorkPoints() : getTaskWorkPoints();
 	}
 
 	@Override
-	public IntervalleDate getIntervalleDate() {
-		return task != null ? task.getIntervalleDate() : (IntervalleDate) IAccrocheur.fromString(getTaskInterval());
+	public String getImpactPoints() {
+		return task != null ? task.getImpactPoints() : getTaskImpactPoints();
 	}
 
 	@Override
-	public IProject getProjet() {
-		return task != null ? task.getProjet() : (IProject) IAccrocheur.fromString(getTaskWorkPoints());
+	public String getInterval() {
+		return task != null ? task.getInterval() : getTaskInterval();
+	}
+
+	@Override
+	public String getProject() {
+		// Note : l'ancienne version lisait par erreur getTaskWorkPoints() ici (bug corrigé).
+		return task != null ? task.getProject() : getTaskProject();
 	}
 
 	@Override

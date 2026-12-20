@@ -12,7 +12,6 @@ import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFi
 import org.artec.doma.arcon.aspects.base.observable.base.IArcComputedWorkPointable;
 import org.artec.doma.arcon.aspects.base.taskable.ArcJourney;
 import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
-import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.arcon.aspects.commandable.ArcCommandEd;
 import org.artec.doma.arcon.aspects.commandable.IArcCommandAble;
 import org.artec.doma.arcon.ArcGenericArchifieds;
@@ -57,6 +56,10 @@ public class ArcProfileDecoratorUtils {
 					ArcArchiProfileUtils.ARC_PROFILES);
 	
 			if (matchingProfiles == null || matchingProfiles.isEmpty()) {
+				// 2.2 : arc.ArcTaskEvent n'est pas encore dans ARC_PROFILES. La
+				// détection Taskable doit donc être tentée avant ce return, sans
+				// changer le comportement des autres profils inconnus.
+				ArcControllerOfTask.updateTaskableArconView(concept, dmao);
 				return;
 			}
 	
@@ -108,12 +111,9 @@ public class ArcProfileDecoratorUtils {
 			}
 		}
 		if (!isTaskabled) {
-			Class task_subTypeClassHandler = IArcTaskAble.isAbleViaSubArcType(concept);
-			if (task_subTypeClassHandler != null) {
-				if (task_subTypeClassHandler == ArcTask.class) {
-					ArcTask tasker = ArcControllerOfTask.updateArconView(concept, dmao);
-				}
-			}
+			// 2.2 : dispatch commun Task / TaskEvent / Journey, également utilisé
+			// par CompletingTaskAction pour préserver la présentation de chaque type.
+			ArcControllerOfTask.updateTaskableArconView(concept, dmao);
 		}
 		if (!isComputedWork) {
 			Class work_ClassHandler = IArcComputedWorkPointable.isAbleViaSubArcType(concept);

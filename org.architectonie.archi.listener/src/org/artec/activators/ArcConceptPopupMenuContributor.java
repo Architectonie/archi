@@ -421,38 +421,36 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 
 					}
 
-					boolean isTaskabled = false;
-					if (!isTaskabled && IArcTaskAble.isReallyTaskAble(selectedConcept)) {
-						MenuManager localAspectsMenu_Task = new MenuManager("as Task ...", "task.aspects.local.menu");
-						localAspectsMenu.add(localAspectsMenu_Task);
-
+					// 2.2/2.3 : Task utilise le même registre de nommage que les autres
+					// aspects. Le menu d'actions est partagé avec ArcGenericAspectMenu ;
+					// Refresh et Completing sont disponibles pour tous les Taskable.
+					if (IArcTaskAble.isReallyTaskAble(selectedConcept)) {
 						if (!IArcTaskAble.isReallyTasked(selectedConcept)) {
-
-							localAspectsMenu_Task.add(new AddAspectGeneric(IArcTaskAble.ASPECT_NAME, ArcTask.class) {
+							MenuManager taskActivatorMenu = ArcAspectMenus.ensureAspectActivatorMenu(
+									localAspectsMenu, IArcTaskAble.ASPECT_KEY, IArcTaskAble.ASPECT_NAME);
+							taskActivatorMenu.add(new AddAspectGeneric(IArcTaskAble.ASPECT_NAME, ArcTask.class) {
 								@Override
 								protected void true_run(IDiagramModelArchimateComponent selectedObject) {
 									ArcControllerOfTask.updateArconView(selectedComponent.getArchimateConcept(), selectedObject);
-
 								}
 							});
 						} else {
-							Class task_subTypeClassHandler = IArcTaskAble.isAbleViaSubArcType(selectedConcept);
-							if (task_subTypeClassHandler != null) {
-								if (task_subTypeClassHandler == ArcTask.class) {
-
-									localAspectsMenu_Task.add(new RefreshSelectedDMOAction());
-									localAspectsMenu_Task.add(new ArcControllerOfTask.CompletingTaskAction(selectedComponent));
-									MenuManager globalAspectsMenu_Task = new MenuManager("as Task ...",
-											"task.aspects.global.menu");
-									globalAspectsMenu.add(globalAspectsMenu_Task);
-								}
-							}
+							MenuManager localAspectsMenu_Task = ArcAspectMenus.ensureAspectMenu(
+									localAspectsMenu, IArcTaskAble.ASPECT_KEY, IArcTaskAble.ASPECT_MENU_LABEL);
+							localAspectsMenu_Task.add(new RefreshSelectedDMOAction());
+							localAspectsMenu_Task.add(new ArcControllerOfTask.CompletingTaskAction(selectedComponent));
+							ArcAspectMenus.ensureAspectMenu(globalAspectsMenu,
+									IArcTaskAble.ASPECT_KEY, IArcTaskAble.ASPECT_MENU_LABEL);
 						}
 					}
 
 				}
 
 			}
+
+			// Ordre déterministe appliqué après toutes les contributions d'aspects.
+			ArcAspectMenus.sortAspectMenus(localAspectsMenu);
+			ArcAspectMenus.sortAspectMenus(globalAspectsMenu);
 
 			// Sous-menu "From Concept"
 			MenuManager fromGroupingMenu = new MenuManager("From Concept", "from.concept.menu");
@@ -585,6 +583,9 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 				}
 			}
 
+			// Inclut également le SelfView contribué après l'ajout du menu racine.
+			ArcAspectMenus.sortAspectMenus(localAspectsMenu);
+			ArcAspectMenus.sortAspectMenus(globalAspectsMenu);
 		}
 	}
 
