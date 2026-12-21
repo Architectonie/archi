@@ -8,6 +8,10 @@ import org.architectonie.archi.proprio.ArcPropertiesEmitGraft;
 import org.artec.archi.console.ArcConsoleFilter;
 import org.architectonie.archi.views.console.ArcConsoleFilterBar;
 import org.architectonie.archi.views.console.ArcConsolePalette;
+import org.eclipse.core.runtime.preferences.IEclipsePreferences;
+import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.emf.common.notify.Notification;
+import org.eclipse.emf.common.notify.impl.AdapterImpl;
 import org.eclipse.jface.viewers.CellEditor;
 import org.eclipse.jface.viewers.ColumnLabelProvider;
 import org.eclipse.jface.viewers.EditingSupport;
@@ -20,19 +24,25 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.ToolItem;
+import org.eclipse.ui.IPartListener;
+import org.eclipse.ui.IWorkbenchPart;
 import org.eclipse.ui.part.ViewPart;
 
+import com.archimatetool.editor.diagram.IArchimateDiagramEditor;
 import com.archimatetool.editor.model.commands.EObjectFeatureCommand;
 import com.archimatetool.editor.ui.IArchiImages;
+import com.archimatetool.editor.views.tree.ITreeModelView;
 import com.archimatetool.model.IArchimateFactory;
 import com.archimatetool.model.IArchimateModelObject;
 import com.archimatetool.model.IArchimatePackage;
 import com.archimatetool.model.IAdapter;
+import com.archimatetool.model.IDiagramModelArchimateConnection;
 import com.archimatetool.model.IDiagramModelArchimateObject;
 import com.archimatetool.model.IProperties;
 import com.archimatetool.model.IProperty;
@@ -49,12 +59,14 @@ import com.archimatetool.model.IProperty;
  *   <li>la table des propriétés (Name / Value) de l'entité courante ;</li>
  *   <li>une barre de statut.</li>
  * </ul>
- * La vue écoute la sélection du workbench (arbre Models, diagramme, Search - Artec…) : toute
- * entité {@link IArchimateModelObject} portant des {@link IProperties} est présentée.
+ * Le modèle principal ne change que sur une sélection explicite d'une entité depuis Models,
+ * Search - Artec ou un diagramme, selon les boutons d'écoute activés. Un adapter EMF sur cette
+ * entité rafraîchit ensuite la table quelle que soit la source de la modification.
  */
 public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.eclipse.jface.viewers.ISelectionProvider {
 
 	public static final String ID = "org.architectonie.archi.views.ArcPropertiesView";
+	private static final String PREFERENCES_NODE = "org.architectonie.archi.listener";
 
 	private ArcConsolePalette consolePalette;
 	private ArcConsoleFilterBar filterBar;
@@ -62,20 +74,29 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	private Label status;
 	private volatile IArchimateModelObject currentObject;
 	private volatile String currentFilter = "";
+	private final java.util.Map<IWorkbenchPart, SourceRegistration> sourceRegistrations =
+			new java.util.concurrent.ConcurrentHashMap<>();
+	private final java.util.Map<SelectionSource, org.eclipse.jface.action.Action> selectionToggles =
+			new java.util.EnumMap<>(SelectionSource.class);
+	private IPartListener partListener;
+	private boolean executingCommand;
+	private final ModelAdapter modelAdapter = new ModelAdapter(this::scheduleModelRefresh);
 	private final java.util.List<org.eclipse.jface.viewers.ISelectionChangedListener> selectionListeners =
 			new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	@Override
 	public void createPartControl(Composite parent) {
-		setPartName("Properties - Artec"); // titre d'onglet sans tag ; #FEAT_024 reste dans le menu item (plugin.xml)
+		setPartName(ArtecViewRegistry.tabLabel(ID));
+		setTitleImage(null);
 		consolePalette = new ArcConsolePalette(parent);
 		parent.setLayout(new GridLayout(1, false));
-		// FEAT_024 : cette vue publie TOUJOURS l'entité courante comme sélection (jamais une
-		// sélection vide) => cliquer dans cette vue ne vide PAS la Properties standard.
+		// FEAT_024 : cette vue publie l'entité courante comme sélection. Tant qu'une entité est
+		// présente, cliquer dans cette vue ne vide pas la Properties standard.
 		getSite().setSelectionProvider(this);
 
 		Label header = new Label(parent, SWT.NONE);
-		header.setText("Properties - Artec — custom properties de l'entité sélectionnée (#FEAT_024)");
+		header.setText(ArtecViewRegistry.tabLabel(ID)
+				+ " — custom properties de l'entité sélectionnée (#FEAT_024)");
 		header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		// Barre de filtre ArcConsole (Entrée = applique le filtre sur les lignes)
@@ -196,31 +217,234 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		status.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		status.setText("Sélectionner une entité dans Models, un diagramme ou Search - Artec.");
 
-		// Écoute de la sélection du workbench : Models, éditeur de diagramme, Search - Artec…
-		getSite().getPage().addPostSelectionListener((part, sel) -> {
-			if (part == ArcPropertiesView.this) {
-				return; // ignore notre propre sélection
-			}
-			IArchimateModelObject obj = firstModelObject(sel);
-			if (obj != null) {
-				showObject(obj);
-			}
-		});
-		// « Second focus » exclusif à Properties - Artec : à chaque activation de cette vue, on
-		// ré-affirme la sélection courante (l'entité) auprès du workbench — ainsi le focus global
-		// n'est JAMAIS vidé par notre vue, et les autres vues (dont la Properties standard) gardent
-		// leur sélection. Notre vue ne publie QUE l'entité (jamais une ligne de property).
-		getSite().getPage().addPartListener(new org.eclipse.ui.IPartListener() {
+		// Les listeners sont branchés sur les ISelectionProvider des sources, jamais sur le
+		// SelectionService global : une ré-émission au focus ne change donc pas le modèle.
+		partListener = new IPartListener() {
 			@Override public void partActivated(org.eclipse.ui.IWorkbenchPart ref) {
-				if (ref == ArcPropertiesView.this && currentObject != null) {
-					fireSelectionChanged();
+				if (ref == ArcPropertiesView.this) {
+					if (currentObject != null) {
+						fireSelectionChanged();
+					}
+				} else {
+					attachSource(ref);
 				}
 			}
-			@Override public void partBroughtToTop(org.eclipse.ui.IWorkbenchPart ref) { }
-			@Override public void partClosed(org.eclipse.ui.IWorkbenchPart ref) { }
+			@Override public void partBroughtToTop(org.eclipse.ui.IWorkbenchPart ref) {
+				attachSource(ref);
+			}
+			@Override public void partClosed(org.eclipse.ui.IWorkbenchPart ref) {
+				detachSource(ref);
+			}
 			@Override public void partDeactivated(org.eclipse.ui.IWorkbenchPart ref) { }
-			@Override public void partOpened(org.eclipse.ui.IWorkbenchPart ref) { }
-		});
+			@Override public void partOpened(org.eclipse.ui.IWorkbenchPart ref) {
+				attachSource(ref);
+			}
+		};
+		getSite().getPage().addPartListener(partListener);
+		installSelectionListeningToggles();
+		attachOpenSources();
+	}
+
+	private IEclipsePreferences preferences() {
+		return InstanceScope.INSTANCE.getNode(PREFERENCES_NODE);
+	}
+
+	private boolean isListening(SelectionSource source) {
+		return preferences().getBoolean(source.preferenceKey(), true);
+	}
+
+	private void setListening(SelectionSource source, boolean listening) {
+		IEclipsePreferences preferences = preferences();
+		preferences.putBoolean(source.preferenceKey(), listening);
+		try {
+			preferences.flush();
+		} catch (org.osgi.service.prefs.BackingStoreException e) {
+			ArcPluginLogger.logToView("#FEAT_024 préférence d'écoute non persistée : " + e.getMessage());
+		}
+		ArcPluginLogger.logToView("#FEAT_024 écoute " + source.label + " -> "
+				+ (listening ? "activée" : "désactivée"));
+		if (listening) {
+			attachOpenSources();
+		} else {
+			detachSources(source);
+		}
+		updateSelectionToggleVisual(source);
+	}
+
+	/** Boutons de connexion/déconnexion dynamiques des trois sources de sélection. */
+	private void installSelectionListeningToggles() {
+		org.eclipse.jface.action.IToolBarManager toolbar =
+				getViewSite().getActionBars().getToolBarManager();
+		for (SelectionSource source : SelectionSource.values()) {
+			org.eclipse.jface.action.Action toggle = new org.eclipse.jface.action.Action(
+					"", org.eclipse.jface.action.IAction.AS_CHECK_BOX) {
+				@Override
+				public void run() {
+					setListening(source, isChecked());
+				}
+			};
+			selectionToggles.put(source, toggle);
+			toolbar.add(toggle);
+			updateSelectionToggleVisual(source);
+		}
+		toolbar.update(true);
+	}
+
+	private void updateSelectionToggleVisual(SelectionSource source) {
+		org.eclipse.jface.action.Action toggle = selectionToggles.get(source);
+		if (toggle == null) {
+			return;
+		}
+		boolean active = isListening(source);
+		toggle.setChecked(active);
+		toggle.setText(selectionToggleLabel(source, active));
+		toggle.setToolTipText(selectionToggleTooltip(source, active));
+		getViewSite().getActionBars().getToolBarManager().update(true);
+	}
+
+	static String selectionToggleLabel(SelectionSource source, boolean active) {
+		return (active ? "✓ ↔ " : "✗ ↔ ") + source.label;
+	}
+
+	static String selectionToggleTooltip(SelectionSource source, boolean active) {
+		return "Synchronisation " + (active ? "ACTIVE" : "INACTIVE") + " depuis " + source.label
+				+ " — cliquer pour " + (active ? "désactiver" : "activer")
+				+ " (préférence persistante)";
+	}
+
+	@SuppressWarnings("restriction")
+	static IWorkbenchPart unwrapPart(IWorkbenchPart part) {
+		if (part instanceof org.eclipse.ui.internal.e4.compatibility.CompatibilityPart cp
+				&& cp.getPart() != null) {
+			return cp.getPart();
+		}
+		return part;
+	}
+
+	static SelectionSource selectionSource(IWorkbenchPart part) {
+		IWorkbenchPart real = unwrapPart(part);
+		if (real instanceof SearchArtecView) {
+			return SelectionSource.SEARCH;
+		}
+		if (real instanceof ITreeModelView) {
+			return SelectionSource.MODELS;
+		}
+		if (real instanceof IArchimateDiagramEditor) {
+			return SelectionSource.DIAGRAMS;
+		}
+		return null;
+	}
+
+	private void attachOpenSources() {
+		org.eclipse.ui.IWorkbenchPage page = getSite().getPage();
+		for (org.eclipse.ui.IViewReference reference : page.getViewReferences()) {
+			attachSource(reference.getPart(false));
+		}
+		for (org.eclipse.ui.IEditorReference reference : page.getEditorReferences()) {
+			attachSource(reference.getEditor(false));
+		}
+	}
+
+	private void attachSource(IWorkbenchPart part) {
+		IWorkbenchPart real = unwrapPart(part);
+		SelectionSource source = selectionSource(real);
+		if (source == null || !isListening(source) || sourceRegistrations.containsKey(real)
+				|| real.getSite() == null) {
+			return;
+		}
+		org.eclipse.jface.viewers.ISelectionProvider provider = real.getSite().getSelectionProvider();
+		if (provider == null) {
+			return;
+		}
+		org.eclipse.jface.viewers.ISelectionChangedListener listener =
+				event -> showObjectFromSource(real, source, event.getSelection());
+		provider.addSelectionChangedListener(listener);
+		sourceRegistrations.put(real, new SourceRegistration(source, provider, listener));
+	}
+
+	private void showObjectFromSource(IWorkbenchPart sourcePart, SelectionSource source,
+			org.eclipse.jface.viewers.ISelection selection) {
+		if (!isListening(source) || !sourceRegistrations.containsKey(sourcePart)) {
+			return;
+		}
+		IArchimateModelObject obj = explicitModelSelection(source, true, selection);
+		if (obj == null) {
+			return;
+		}
+		Display display = Display.getDefault();
+		if (display == null || display.isDisposed()) {
+			return;
+		}
+		if (Display.getCurrent() == display) {
+			if (isListening(source) && sourceRegistrations.containsKey(sourcePart)) {
+				showObject(obj);
+			}
+		} else {
+			display.asyncExec(() -> {
+				if (isListening(source) && sourceRegistrations.containsKey(sourcePart)) {
+					showObject(obj);
+				}
+			});
+		}
+	}
+
+	private void detachSource(IWorkbenchPart part) {
+		IWorkbenchPart real = unwrapPart(part);
+		if (real == null) {
+			return;
+		}
+		SourceRegistration registration = sourceRegistrations.remove(real);
+		if (registration != null) {
+			registration.provider.removeSelectionChangedListener(registration.listener);
+		}
+	}
+
+	private void detachSources(SelectionSource source) {
+		for (java.util.Map.Entry<IWorkbenchPart, SourceRegistration> entry
+				: sourceRegistrations.entrySet()) {
+			SourceRegistration registration = entry.getValue();
+			if (registration.source == source
+					&& sourceRegistrations.remove(entry.getKey(), registration)) {
+				registration.provider.removeSelectionChangedListener(registration.listener);
+			}
+		}
+	}
+
+	private void detachAllSources() {
+		for (SourceRegistration registration : sourceRegistrations.values()) {
+			registration.provider.removeSelectionChangedListener(registration.listener);
+		}
+		sourceRegistrations.clear();
+	}
+
+	private static final class SourceRegistration {
+		private final SelectionSource source;
+		private final org.eclipse.jface.viewers.ISelectionProvider provider;
+		private final org.eclipse.jface.viewers.ISelectionChangedListener listener;
+
+		private SourceRegistration(SelectionSource source,
+				org.eclipse.jface.viewers.ISelectionProvider provider,
+				org.eclipse.jface.viewers.ISelectionChangedListener listener) {
+			this.source = source;
+			this.provider = provider;
+			this.listener = listener;
+		}
+	}
+
+	enum SelectionSource {
+		MODELS("Models"),
+		SEARCH("Search"),
+		DIAGRAMS("Diagrammes");
+
+		private final String label;
+
+		SelectionSource(String label) {
+			this.label = label;
+		}
+
+		private String preferenceKey() {
+			return "propertiesArtec.listen." + name();
+		}
 	}
 
 	private int sortColumnIndex = 0; // 0 = Name, 1 = Value
@@ -388,15 +612,20 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 
 	/** Exécute une commande GEF sur le CommandStack de l'objet courant, puis rafraîchit la table. */
 	private void executeCommand(org.eclipse.gef.commands.Command command) {
-		if (currentObject instanceof IAdapter adapter) {
-			org.eclipse.gef.commands.CommandStack cs =
-					(org.eclipse.gef.commands.CommandStack) adapter.getAdapter(org.eclipse.gef.commands.CommandStack.class);
-			if (cs != null) {
-				cs.execute(command);
+		executingCommand = true;
+		try {
+			if (currentObject instanceof IAdapter adapter) {
+				org.eclipse.gef.commands.CommandStack cs =
+						(org.eclipse.gef.commands.CommandStack) adapter.getAdapter(org.eclipse.gef.commands.CommandStack.class);
+				if (cs != null) {
+					cs.execute(command);
+				}
 			}
+		} finally {
+			executingCommand = false;
 		}
 		if (currentObject != null) {
-			showObject(currentObject); // refresh après modification du modèle
+			refreshFromModel(); // un seul refresh local, après la commande et non pendant son exécution
 		}
 	}
 
@@ -614,22 +843,144 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 				+ (currentObject == null ? "?" : currentObject.getName()) + "» (#FEAT_024)");
 	}
 
-	/** Présente les propriétés de l'objet sélectionné. */
-	private void showObject(IArchimateModelObject obj) {
-		currentObject = obj;
+	/** Recharge les propriétés depuis l'entité courante sans republier la sélection. */
+	private void refreshFromModel() {
+		if (propsViewer == null || propsViewer.getControl() == null || propsViewer.getControl().isDisposed()
+				|| status == null || status.isDisposed()) {
+			return;
+		}
 		List<IProperty> props = new ArrayList<>();
-		if (obj instanceof IProperties p && p.getProperties() != null) {
+		if (currentObject instanceof IProperties p && p.getProperties() != null) {
 			props.addAll(p.getProperties());
 		}
 		propsViewer.setInput(props);
-		applyFilter(currentFilter);
-		applyCellColors();
-		fireSelectionChanged(); // republication : la Properties standard suit la même entité
-		ArcPluginLogger.logToView("#FEAT_024 Properties - Artec <- " + obj.getClass().getSimpleName()
-				+ " «" + obj.getName() + "» : " + props.size() + " propriété(s)");
+		applyFilter(currentFilter); // refresh + coloration ; SWT.SetData couvre chaque rebinding d'item
+		if (currentObject == null) {
+			status.setText("Sélectionner une entité dans Models, un diagramme ou Search - Artec.");
+		}
 	}
 
-	// --- ISelectionProvider : relai transparent vers l'entité courante (jamais de sélection vide) ---
+	/** Refresh sur le thread UI, y compris lorsque la notification EMF vient d'un autre thread. */
+	private void scheduleModelRefresh() {
+		Display display = Display.getDefault();
+		if (display == null || display.isDisposed()) {
+			return;
+		}
+		if (Display.getCurrent() == display) {
+			if (!executingCommand) {
+				refreshFromModel();
+			}
+		} else {
+			display.asyncExec(() -> {
+				if (!executingCommand) {
+					refreshFromModel();
+				}
+			});
+		}
+	}
+
+	/** Présente les propriétés de l'objet sélectionné et déplace l'écoute EMF vers cet objet. */
+	private void showObject(IArchimateModelObject obj) {
+		modelAdapter.attachTo(obj);
+		currentObject = obj;
+		refreshFromModel();
+		if (obj != null) {
+			// La Properties standard suit l'entité, mais cette vue ne propage pas de sélection vide.
+			fireSelectionChanged();
+		}
+		if (obj == null) {
+			ArcPluginLogger.logToView("#FEAT_024 Properties - Artec <- aucune entité");
+		} else {
+			ArcPluginLogger.logToView("#FEAT_024 Properties - Artec <- " + obj.getClass().getSimpleName()
+					+ " «" + obj.getName() + "» : "
+					+ (obj instanceof IProperties p && p.getProperties() != null ? p.getProperties().size() : 0)
+					+ " propriété(s)");
+		}
+	}
+
+	/**
+	 * Écoute limitée à l'entité courante et à ses propriétés directes, sans parcourir tout
+	 * le sous-arbre EMF lorsqu'un dossier ou le modèle racine est sélectionné.
+	 */
+	static final class ModelAdapter extends AdapterImpl {
+		private final Runnable refreshCallback;
+		private final java.util.Set<IProperty> observedProperties =
+				java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		private IArchimateModelObject target;
+
+		ModelAdapter(Runnable refreshCallback) {
+			this.refreshCallback = refreshCallback;
+		}
+
+		void attachTo(IArchimateModelObject newTarget) {
+			if (target == newTarget) {
+				return;
+			}
+			detach();
+			target = newTarget;
+			if (target != null) {
+				target.eAdapters().add(this);
+				for (IProperty property : targetProperties()) {
+					observeProperty(property);
+				}
+			}
+		}
+
+		void detach() {
+			if (target != null) {
+				target.eAdapters().remove(this);
+				target = null;
+			}
+			for (IProperty property : observedProperties) {
+				property.eAdapters().remove(this);
+			}
+			observedProperties.clear();
+		}
+
+		private java.util.List<IProperty> targetProperties() {
+			return target instanceof IProperties properties && properties.getProperties() != null
+					? properties.getProperties()
+					: java.util.Collections.emptyList();
+		}
+
+		private void observeProperty(IProperty property) {
+			if (observedProperties.add(property)) {
+				property.eAdapters().add(this);
+			}
+		}
+
+		private void synchronizeProperties() {
+			java.util.Iterator<IProperty> iterator = observedProperties.iterator();
+			while (iterator.hasNext()) {
+				IProperty property = iterator.next();
+				if (!targetProperties().contains(property)) {
+					property.eAdapters().remove(this);
+					iterator.remove();
+				}
+			}
+			for (IProperty property : targetProperties()) {
+				observeProperty(property);
+			}
+		}
+
+		@Override
+		public void notifyChanged(Notification notification) {
+			Object notifier = notification.getNotifier();
+			Object feature = notification.getFeature();
+			if (notifier == target && feature == IArchimatePackage.Literals.PROPERTIES__PROPERTIES) {
+				synchronizeProperties();
+				refreshCallback.run();
+			} else if (notifier == target && feature == IArchimatePackage.Literals.NAMEABLE__NAME) {
+				refreshCallback.run();
+			} else if (notifier instanceof IProperty property && observedProperties.contains(property)
+					&& (feature == IArchimatePackage.Literals.PROPERTY__KEY
+							|| feature == IArchimatePackage.Literals.PROPERTY__VALUE)) {
+				refreshCallback.run();
+			}
+		}
+	}
+
+	// --- ISelectionProvider : relai transparent vers l'entité courante ---
 
 	@Override
 	public org.eclipse.jface.viewers.ISelection getSelection() {
@@ -660,27 +1011,37 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		}
 	}
 
+	/** Une entité n'est retenue que si sa source est reconnue, activée et réellement sélectionnée. */
+	static IArchimateModelObject explicitModelSelection(SelectionSource source, boolean listening,
+			org.eclipse.jface.viewers.ISelection selection) {
+		if (source == null || !listening) {
+			return null;
+		}
+		return firstModelObject(selection);
+	}
+
 	/** @return le premier objet du modèle Archi de la sélection, ou null.
-	 *  Gère : objet du modèle (arbre Models, Search - Artec), IDiagramModelArchimateObject,
-	 *  et EditPart d'un éditeur de diagramme GEF (sélection graphique). */
-	private static IArchimateModelObject firstModelObject(org.eclipse.jface.viewers.ISelection selection) {
+	 *  Gère : objet du modèle (arbre Models, Search - Artec), objet ou connexion d'un
+	 *  diagramme, et EditPart d'un éditeur de diagramme GEF (sélection graphique). */
+	static IArchimateModelObject firstModelObject(org.eclipse.jface.viewers.ISelection selection) {
 		if (!(selection instanceof org.eclipse.jface.viewers.IStructuredSelection ss) || ss.isEmpty()) {
 			return null;
 		}
 		Object first = ss.getFirstElement();
-		if (first instanceof IDiagramModelArchimateObject d) {
+		if (first instanceof org.eclipse.gef.EditPart ep) { // sélection dans un diagramme
+			return asModelObject(ep.getModel());
+		}
+		return asModelObject(first);
+	}
+
+	static IArchimateModelObject asModelObject(Object candidate) {
+		if (candidate instanceof IDiagramModelArchimateObject d) {
 			return d.getArchimateElement();
 		}
-		if (first instanceof org.eclipse.gef.EditPart ep) { // sélection dans un diagramme
-			Object model = ep.getModel();
-			if (model instanceof IDiagramModelArchimateObject d) {
-				return d.getArchimateElement();
-			}
-			if (model instanceof IArchimateModelObject o) {
-				return o;
-			}
+		if (candidate instanceof IDiagramModelArchimateConnection c) {
+			return c.getArchimateRelationship();
 		}
-		return first instanceof IArchimateModelObject o ? o : null;
+		return candidate instanceof IArchimateModelObject o ? o : null;
 	}
 
 	@Override
@@ -692,6 +1053,14 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 
 	@Override
 	public void dispose() {
+		org.eclipse.ui.IWorkbenchPage page = getSite() == null ? null : getSite().getPage();
+		if (page != null && partListener != null) {
+			page.removePartListener(partListener);
+		}
+		partListener = null;
+		detachAllSources();
+		modelAdapter.detach();
+		currentObject = null;
 		if (boldFont != null && !boldFont.isDisposed()) {
 			boldFont.dispose();
 		}

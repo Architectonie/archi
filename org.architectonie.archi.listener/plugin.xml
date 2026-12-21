@@ -152,7 +152,7 @@
                 <!-- FEAT_RECONCILE : ouvrir la vue JShell embarqué -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="JShell (Artec)"
+                      label="♌JShell - Artec #FEAT_30"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showJShell"
                       style="push">
                     <parameter
@@ -163,7 +163,7 @@
                 <!-- FEAT_30.1 : ouvrir la vue JShell (Evolv.), toggle ArcFeatures FEAT_30_1_JSHELL_EVOLV -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="JShell (Evolv.)"
+                      label="♋JShell Evolv. - Artec #FEAT_30.1"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showJShellEvolv"
                       style="push">
                     <parameter
@@ -174,7 +174,7 @@
                 <!-- FEAT_31 : ouvrir la vue Python (Jython embarqué), toggle ArcFeatures FEAT_31_PYTHON_SHELL -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="Python (Artec)"
+                      label="⛎Python - Artec #FEAT_31"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showPython"
                       style="push">
                     <parameter
@@ -185,12 +185,62 @@
                 <!-- FEAT_032 : ouvrir la vue Artec MCP (état des interactions avec le serveur MCP), toggle ArcFeatures FEAT_032_MCP_ACP -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="Artec MCP"
+                      label="♈MCP - Artec #FEAT_032"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showArtecMcp"
                       style="push">
                     <parameter
                           name="org.eclipse.ui.views.showView.viewId"
                           value="org.architectonie.archi.views.ArtecMcpView">
+                    </parameter>
+                </command>
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="♏Properties - Artec #FEAT_024"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showProperties"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.ArcPropertiesView">
+                    </parameter>
+                </command>
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="♑Palette - Artec #FEAT_015"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showPalette"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.artec.view.ArcPaletteView">
+                    </parameter>
+                </command>
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="♐Search - Artec #FEAT_034"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showSearch"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.SearchArtecView">
+                    </parameter>
+                </command>
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="🪵Logger - Artec #FEAT_035"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showLogger"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.SimpleListenerView">
+                    </parameter>
+                </command>
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="⬛Terminal - Artec #FEAT_036"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showTerminal"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.CustomTerminalView">
                     </parameter>
                 </command>
             </menu>
@@ -225,21 +275,19 @@
 
 	<extension point="org.eclipse.ui.views">
 	    <view
-	        name="Logger - Artec"
-	        icon="src/icons/tigre_bleu_miniature_16x16.png"
+	        name="🪵Logger - Artec"
 	        class="org.architectonie.archi.views.SimpleListenerView"
 	        id="org.architectonie.archi.views.SimpleListenerView">
 	    </view>
 
 	    <view
-	        name="Terminal - Artec"
-	        icon="src/icons/terminal_icon.png"
+	        name="⬛Terminal - Artec"
 	        class="org.architectonie.archi.views.CustomTerminalView"
 	        id="org.architectonie.archi.views.CustomTerminalView">
 	    </view>
 	    
 	    <view
-	        name="Palette - Artec"
+	        name="♑Palette - Artec"
 	        id="org.artec.view.ArcPaletteView"
 	        class="org.artec.view.ArcPaletteView"
 	        category="org.archimatetool.category"
@@ -248,7 +296,7 @@
 
     <!-- FEAT_024 : vue Properties dédiée "(@@) Properties" — mêmes capacités qu'Archi (contributorId partagé), spécialisation PROGRAMMATIQUE (bouton Emit) via ArcPropertiesEmitGraft -->
     <view
-        name="Properties - Artec #FEAT_024"
+        name="♏Properties - Artec"
         class="org.architectonie.archi.views.ArcPropertiesView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.ArcPropertiesView"
@@ -257,51 +305,46 @@
 
     <!-- FEAT_RECONCILE : vue JShell embarqué (interpréteur Java dans Archi, classpath plugin) -->
     <view
-        name="JShell - Artec #FEAT_30"
+        name="♌JShell - Artec"
         class="org.architectonie.archi.views.JShellView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.JShellView"
-        icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
 
     <!-- FEAT_30.1 : vue JShell (Evolv.) — extension de FEAT_30 : console agrandie/colorée, autocomplétion, var model pré-chargée -->
     <view
-        name="JShell Evolv - Artec #FEAT_30.1"
+        name="♋JShell Evolv. - Artec"
         class="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
-        icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
 
     <!-- FEAT_31 : vue Python Shell (Jython embarqué in-process), toggle FEAT_31_PYTHON_SHELL -->
     <view
-        name="Python - Artec #FEAT_31"
+        name="⛎Python - Artec"
         class="org.architectonie.archi.views.PythonShellView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.PythonShellView"
-        icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
 
     <!-- FEAT_032 : vue Artec MCP — état des interactions/sollicitations avec le serveur MCP embarqué, toggle FEAT_032_MCP_ACP -->
     <view
-        name="MCP - Artec #FEAT_032"
+        name="♈MCP - Artec"
         class="org.architectonie.archi.views.ArtecMcpView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.ArtecMcpView"
-        icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
 
     <!-- FEAT_034 : vue Search - Artec — recherche d'entités dans les modèles ouverts, révélation dans la vue Models, toggle FEAT_034_SEARCH -->
     <view
-        name="Search - Artec #FEAT_034"
+        name="♐Search - Artec"
         class="org.architectonie.archi.views.SearchArtecView"
         category="org.archimatetool.category"
         id="org.architectonie.archi.views.SearchArtecView"
-        icon="src/icons/terminal_icon.png"
         restorable="true">
     </view>
 

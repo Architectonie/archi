@@ -110,12 +110,13 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
-        setPartName("Search - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
+        setTitleImage(null);
         consolePalette = new ArcConsolePalette(parent);
         parent.setLayout(new GridLayout(1, false));
 
         Label header = new Label(parent, SWT.NONE);
-        header.setText("Search - Artec — recherche d'entités (#FEAT_034)");
+        header.setText(ArtecViewRegistry.tabLabel(ID) + " — recherche d'entités (#FEAT_034)");
         header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         if (!ArcFeatures.isActive(ArcFeatureId.FEAT_034_SEARCH)) {

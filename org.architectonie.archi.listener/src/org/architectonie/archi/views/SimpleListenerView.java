@@ -29,6 +29,8 @@ import org.eclipse.ui.part.ViewPart;
  */
 public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 
+	public static final String ID = "org.architectonie.archi.views.SimpleListenerView";
+
 	private static Log logger = ArcPluginLogger.getLogger(SimpleListenerView.class);
 	private Text text;
 	private ArcConsolePalette palette;
@@ -38,7 +40,8 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 
 	@Override
 	public void createPartControl(Composite parent) {
-        setPartName("Logger - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
+        setTitleImage(null);
 		parent.setLayout(new GridLayout(1, false));
 
 		// Concept « ArcConsole » : palette + barre de filtre partagées

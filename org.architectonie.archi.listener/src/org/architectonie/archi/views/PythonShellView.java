@@ -53,11 +53,13 @@ public class PythonShellView extends ViewPart {
 
 	@Override
 	public void createPartControl(Composite parent) {
-        setPartName("Python - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
+        setTitleImage(null);
 		parent.setLayout(new GridLayout(1, false));
 
 		Label title = new Label(parent, SWT.WRAP);
-		title.setText("Python - Artec — #FEAT_31 — Jython embarqué in-process (accès modèle Archi)");
+		title.setText(ArtecViewRegistry.tabLabel(ID)
+				+ " — #FEAT_31 — Jython embarqué in-process (accès modèle Archi)");
 		title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		output = new StyledText(parent, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL | SWT.READ_ONLY);

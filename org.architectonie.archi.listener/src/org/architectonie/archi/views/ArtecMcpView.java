@@ -111,7 +111,8 @@ public class ArtecMcpView extends ViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
-        setPartName("MCP - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
+        setTitleImage(null);
         // Deux colonnes : gauche = console + commandes, droite = filtre à checkbox des identités (combo-check)
         parent.setLayout(new GridLayout(2, false));
         // Concept « ArcConsole » : palette partagée (couleurs + filtre) — une seule création de couleurs
@@ -136,7 +137,7 @@ public class ArtecMcpView extends ViewPart {
         headerLeft.setLayout(new GridLayout(3, false));
         headerLeft.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         Label title = new Label(headerLeft, SWT.NONE);
-        title.setText("MCP - Artec — serveur MCP (#FEAT_032)");
+        title.setText(ArtecViewRegistry.tabLabel(ID) + " — serveur MCP (#FEAT_032)");
         title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
         portLabel = new Label(headerLeft, SWT.NONE);
         portLabel.setText("port : —");

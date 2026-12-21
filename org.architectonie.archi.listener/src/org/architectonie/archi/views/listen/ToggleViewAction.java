@@ -1,6 +1,8 @@
 package org.architectonie.archi.views.listen;
 
 
+import org.architectonie.archi.views.ArtecViewDefinition;
+import org.architectonie.archi.views.ArtecViewRegistry;
 import org.eclipse.jface.action.Action;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PartInitException;
@@ -12,10 +14,16 @@ public class ToggleViewAction extends Action {
     private IViewDescriptor viewDescriptor;
 
     public ToggleViewAction(IWorkbenchPage page, IViewDescriptor viewDescriptor) {
-        super(viewDescriptor.getLabel(), AS_CHECK_BOX);
+        super(label(viewDescriptor), AS_CHECK_BOX);
         this.page = page;
         this.viewDescriptor = viewDescriptor;
         setChecked(isViewVisible());
+    }
+
+    private static String label(IViewDescriptor viewDescriptor) {
+        return ArtecViewRegistry.findByViewId(viewDescriptor.getId())
+                .map(ArtecViewDefinition::menuLabel)
+                .orElse(viewDescriptor.getLabel());
     }
 
     private boolean isViewVisible() {

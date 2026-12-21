@@ -24,7 +24,8 @@ public class MyManageViewsMenuListener implements IMenuListener {
         }
         else {
             IWorkbenchPage page = window.getActivePage();
-            List<IViewDescriptor> views = ViewRegistryUtils.getRegisteredViews();
+            manager.removeAll(); // le registre central remplace les commandes statiques de secours
+            List<IViewDescriptor> views = ViewRegistryUtils.getManagedViews();
             if (views.isEmpty()) {
 				logger.warn("No View to register.");
             }

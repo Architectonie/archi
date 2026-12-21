@@ -9,9 +9,12 @@ import org.eclipse.ui.part.ViewPart;
 
 public class CustomTerminalView extends ViewPart implements IArtecViewPart {
 
+    public static final String ID = "org.architectonie.archi.views.CustomTerminalView";
+
     @Override
     public void createPartControl(Composite parent) {
-        setPartName("Terminal - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
+        setTitleImage(null);
         parent.setLayout(new FillLayout());
 
         // Ouvrir le terminal intégré d'Eclipse

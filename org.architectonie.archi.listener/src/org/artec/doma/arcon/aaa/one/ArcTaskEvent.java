@@ -4,11 +4,14 @@ package org.artec.doma.arcon.aaa.one;
 import org.artec.doma.arcon.IArcAbstractOn;
 import org.artec.doma.arcon.abs.IArcLightOn;
 import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
+import org.artec.doma.arcon.base.ArcLightArcOnArchiElement;
 import org.artec.doma.base.ArcArchiProperties;
 import org.artec.doma.base.ArcArconUtils;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.impl.EClassImpl;
 import org.soe.tasking.ITask;
+import org.soe.tasking.Task;
+import org.soe.tasking.TaskEvent;
 
 import com.archimatetool.model.IArchimateElement;
 import com.archimatetool.model.IArchimateFactory;
@@ -114,7 +117,7 @@ public class ArcTaskEvent extends ImplementationEvent
 
 	@Override
 	public String getCompletion() {
-		return task != null ? task.getCompletion() : (isTaskCompleted() ? "true" : "");
+		return task != null ? task.getCompletion() : readCompletionProperty();
 	}
 
 	@Override
@@ -155,18 +158,95 @@ public class ArcTaskEvent extends ImplementationEvent
 
 	@Override
 	public String toStringMD() {
-		return task != null ? task.toStringMD() : "";
+		return task != null ? task.toStringMD() : taskFromProperties().toStringMD();
 	}
 
 	@Override
 	public String toStringYAML() {
-		return task != null ? task.toStringYAML() : "";
+		return task != null ? task.toStringYAML() : taskFromProperties().toStringYAML();
+	}
+
+	// Lecture canonical/legacy : les clés exactes sont lues sans arobase-enforcement.
+	private IProperty findExactProperty(String key) {
+		for (IProperty property : getProperties()) {
+			if (key.equals(property.getKey())) {
+				return property;
+			}
+		}
+		return null;
+	}
+
+	private static boolean hasValue(IProperty property) {
+		return property != null && property.getValue() != null && !property.getValue().isEmpty();
+	}
+
+	/** Une valeur canonique non vide gagne ; sinon la forme non arobée est lue. */
+	private String readTaskProperty(String key) {
+		IProperty canonical = findExactProperty(
+				ArcLightArcOnArchiElement.getOrEnforceArobaseName(key));
+		if (hasValue(canonical)) {
+			return canonical.getValue();
+		}
+		IProperty legacy = findExactProperty(key);
+		if (hasValue(legacy)) {
+			return legacy.getValue();
+		}
+		if (canonical != null && canonical.getValue() != null) {
+			return canonical.getValue();
+		}
+		if (legacy != null && legacy.getValue() != null) {
+			return legacy.getValue();
+		}
+		return "";
+	}
+
+	/**
+	 * Le constructeur initialise @task.Completion à "false" : cette valeur par
+	 * défaut ne doit pas masquer une complétion legacy. Toute autre valeur
+	 * canonique non vide, y compris partielle ("80%"), reste prioritaire.
+	 */
+	private String readCompletionProperty() {
+		IProperty canonical = findExactProperty(
+				ArcLightArcOnArchiElement.getOrEnforceArobaseName(PROPERTY_TASK_COMPLETED));
+		if (hasValue(canonical) && !"false".equalsIgnoreCase(canonical.getValue().trim())) {
+			return canonical.getValue();
+		}
+		String legacy = readLegacyCompletionValue();
+		if (legacy != null) {
+			return legacy;
+		}
+		return canonical != null && canonical.getValue() != null ? canonical.getValue() : "";
+	}
+
+	private String readLegacyCompletionValue() {
+		String[] legacyKeys = { PROPERTY_TASK_COMPLETED, Task.PROPERTY_COMPLETION_LEGACY, "task.Completed" };
+		for (String key : legacyKeys) {
+			IProperty property = findExactProperty(key);
+			if (hasValue(property)) {
+				return property.getValue();
+			}
+		}
+		return null;
+	}
+
+	/** Instantané de rendu créé à chaque appel : les propriétés restent la source. */
+	private TaskEvent taskFromProperties() {
+		TaskEvent snapshot = new TaskEvent();
+		snapshot.setLabel(getTaskLabel());
+		snapshot.setDate(getTaskDate());
+		snapshot.setCompletion(readCompletionProperty());
+		snapshot.setWorkPoints(getTaskWorkPoints());
+		snapshot.setImpactPoints(getTaskImpactPoints());
+		snapshot.setInterval(getTaskInterval());
+		snapshot.setProject(getTaskProject());
+		snapshot.setService(getTaskService());
+		snapshot.setDetails(getTaskDetails());
+		return snapshot;
 	}
 
 	// Getters/Setters pour les propriétés Archi (mapping des attributs de ITask)
 	public boolean isTaskCompleted() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_COMPLETED);
-		return prop != null ? Boolean.parseBoolean(prop.getValue()) : false;
+		return Task.isCompletedValue(readCompletionProperty());
 	}
 
 	public void setTaskCompleted(boolean completed) {
@@ -177,8 +257,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskDate() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_DATE);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_DATE);
 	}
 
 	public void setTaskDate(String date) {
@@ -189,8 +268,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskWorkPoints() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_WORK_POINTS);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_WORK_POINTS);
 	}
 
 	public void setTaskWorkPoints(String workPoints) {
@@ -201,8 +279,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskImpactPoints() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_IMPACT_POINTS);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_IMPACT_POINTS);
 	}
 
 	public void setTaskImpactPoints(String impactPoints) {
@@ -213,8 +290,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskInterval() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_INTERVAL);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_INTERVAL);
 	}
 
 	public void setTaskInterval(String interval) {
@@ -225,8 +301,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskProject() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_PROJECT);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_PROJECT);
 	}
 
 	public void setTaskProject(String project) {
@@ -237,8 +312,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskService() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_SERVICE);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_SERVICE);
 	}
 
 	public void setTaskService(String service) {
@@ -249,8 +323,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskLabel() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_LABEL);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_LABEL);
 	}
 
 	public void setTaskLabel(String label) {
@@ -261,8 +334,7 @@ public class ArcTaskEvent extends ImplementationEvent
 	}
 
 	public String getTaskDetails() {
-		IProperty prop = ArcArchiProperties.findPropertyByKey(this, PROPERTY_TASK_DETAILS);
-		return prop != null ? prop.getValue() : "";
+		return readTaskProperty(PROPERTY_TASK_DETAILS);
 	}
 
 	public void setTaskDetails(String details) {

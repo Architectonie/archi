@@ -1,5 +1,6 @@
 package org.artec.view;
 
+import org.architectonie.archi.views.ArtecViewRegistry;
 import org.architectonie.archi.views.IArtecViewPart;
 import org.eclipse.gef.palette.PaletteRoot;
 import org.eclipse.gef.ui.palette.PaletteViewer;
@@ -14,12 +15,14 @@ import org.eclipse.ui.part.ViewPart;
 import com.archimatetool.editor.diagram.IArchimateDiagramEditor;
 
 public class ArcPaletteView extends ViewPart implements IArtecViewPart {
+    public static final String ID = "org.artec.view.ArcPaletteView";
+
     private PaletteViewer paletteViewer;
     private ArcPaletteFactory paletteFactory;
 
     @Override
     public void createPartControl(Composite parent) {
-        setPartName("Palette - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
         // 1. Initialiser la fabrique de palette
         paletteFactory = new ArcPaletteFactory();
 

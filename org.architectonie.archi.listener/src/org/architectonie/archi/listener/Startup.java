@@ -7,6 +7,7 @@ import com.archimatetool.model.IArchimateModel;
 import com.archimatetool.model.IProfile;
 import org.architectonie.archi.proprio.commander.MyPropertySheetListener;
 import org.architectonie.archi.views.IArtecViewPart;
+import org.architectonie.archi.views.listen.MyManageViewsMenuListener;
 import org.artec.activators.ArcIWindowListenerImpl;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.doma.ArcArchiProfileUtils;
@@ -231,14 +232,20 @@ public class Startup implements IStartup {
 				window.getMenuManager().add(myPreferredViewMenu);
 			}
 
-			MenuManager myPreferred_ManageViews_Menu = (MenuManager) window.getMenuManager()
-					.findMenuUsingPath(ORG_ARCHITECTONIE_ARCHI_MENU_MY_PREFERRED_VIEWS + ".manageViews");
-
-			if (myPreferred_ManageViews_Menu == null) {
-				myPreferred_ManageViews_Menu = new MenuManager("Manage my Views (dyn.)",
-						ORG_ARCHITECTONIE_ARCHI_MENU_MY_PREFERRED_VIEWS + ".manageViews");
-				myPreferredViewMenu.add(myPreferred_ManageViews_Menu);
+			MenuManager managedViewsMenu = null;
+			for (org.eclipse.jface.action.IContributionItem item : myPreferredViewMenu.getItems()) {
+				if (item instanceof MenuManager candidate
+						&& ORG_ARCHITECTONIE_ARCHI_MENU_MY_PREFERRED_VIEWS_MANAGED.equals(candidate.getId())) {
+					managedViewsMenu = candidate;
+					break;
+				}
 			}
+			if (managedViewsMenu == null) {
+				managedViewsMenu = new MenuManager("Managed Views",
+						ORG_ARCHITECTONIE_ARCHI_MENU_MY_PREFERRED_VIEWS_MANAGED);
+				myPreferredViewMenu.add(managedViewsMenu);
+			}
+			managedViewsMenu.addMenuListener(new MyManageViewsMenuListener());
 
 			// ___________________________________________
 

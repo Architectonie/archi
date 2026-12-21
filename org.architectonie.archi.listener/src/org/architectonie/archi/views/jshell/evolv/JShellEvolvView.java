@@ -1,5 +1,7 @@
 package org.architectonie.archi.views.jshell.evolv;
 
+import org.architectonie.archi.views.ArtecViewRegistry;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,11 +64,13 @@ public class JShellEvolvView extends ViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
-        setPartName("JShell Evolv - Artec"); // titre d'onglet sans le tag #FEAT_ (gardé dans le menu item)
+        setPartName(ArtecViewRegistry.tabLabel(ID));
+        setTitleImage(null);
         parent.setLayout(new GridLayout(1, false));
 
         Label title = new Label(parent, SWT.WRAP);
-        title.setText("JShell Evolv - Artec — #FEAT_30.1 : console colorée, autocomplétion (Ctrl+Espace), historique (Haut/Bas), « var model » pré-chargé");
+        title.setText(ArtecViewRegistry.tabLabel(ID)
+                + " — #FEAT_30.1 : console colorée, autocomplétion (Ctrl+Espace), historique (Haut/Bas), « var model » pré-chargé");
         title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         // --- Console (agrandie, colorée) ---

@@ -1,5 +1,6 @@
 package org.architectonie.archi.views.listen;
 
+import org.architectonie.archi.views.ArtecViewRegistry;
 import org.eclipse.core.runtime.IExtension;
 import org.eclipse.core.runtime.IExtensionPoint;
 import org.eclipse.core.runtime.IExtensionRegistry;
@@ -34,5 +35,14 @@ public class ViewRegistryUtils {
             }
         }
         return views;
+    }
+
+    /** Vues du listener uniquement, dans l'ordre du registre central. */
+    public static List<IViewDescriptor> getManagedViews() {
+        return getRegisteredViews().stream()
+                .filter(view -> ArtecViewRegistry.isManaged(view.getId()))
+                .sorted(java.util.Comparator.comparingInt(view -> ArtecViewRegistry
+                        .findByViewId(view.getId()).orElseThrow().ordinal()))
+                .toList();
     }
 }
