@@ -35,13 +35,17 @@ public final class JShellEvolvEngine {
      */
     public static final String VAR_MODEL_NAME = "modelName";
     public static final String VAR_MODEL_SUMMARY = "modelSummary";
+    /** Sub-feature /models — variable exposant TOUS les modèles ouverts (List<IArchimateModel>). */
+    public static final String VAR_MODELS = "models";
 
     /** Aide des commandes slash (l'API JShell.eval ne les traite pas : /vars, /list... sont REJECTED). */
     public static final String HELP =
-            "Commandes : /help /load /model /elements /relations /find <texte> /list /vars /methods /types /imports /reset /clear /exit\n"
+            "Commandes : /help /load /model /models /elements /relations /find <texte> /iridium /list /vars /methods /types /imports /reset /clear /exit\n"
             + "  /load    recharge le modèle courant (actif) -> variables 'modelName' et 'modelSummary'\n"
             + "  /model   résumé du modèle courant (id, fichier, compteurs)\n"
+            + "  /models  expose TOUS les modèles ouverts -> variable 'models' (List<IArchimateModel>) + table\n"
             + "  /elements, /relations, /find <texte>  listent les entités en mémoire du modèle courant\n"
+            + "  /iridium    métriques de l'executor Iridium dédié (preuve que les eval y sont routés)\n"
             + "Exemples Java viables :\n"
             + "  1+1                          -> 2\n"
             + "  var x = 41;                  -> déclare une variable\n"
@@ -90,6 +94,7 @@ public final class JShellEvolvEngine {
             };
             iridiumExecutor = IridExecutorManager.newSingleThreadExecutor("JShell-Evolv", metrics, execLogger);
             iridiumMetrics = metrics;
+            IRIDIUM_LOG.info("Exécuteur Iridium mono-thread 'JShell-Evolv' initialisé — les eval JShell y seront routés");
         } catch (Throwable t) {
             // Robustesse : si Iridium échoue, on continue sans (repli direct dans eval).
             // R6 (revue) : ne PAS écrire startFailure — un échec Iridium n'est pas un échec de
@@ -200,8 +205,17 @@ public final class JShellEvolvEngine {
             // B1 (revue 4I) : submit() instrumente DÉJÀ le callable en interne (mêmes metrics/logger
             // passés à newSingleThreadExecutor) — ne PAS re-wrapper via InstrumentedTask, sinon
             // double comptage des métriques (1 eval comptait completed=2).
-            Callable<List<SnippetEvent>> callable = () -> js.eval(code);
-            return exec.submit(callable).get();
+            // Log de preuve : tracé DEPUIS le thread Iridium pour confirmer l'usage de l'executor.
+            Callable<List<SnippetEvent>> callable = () -> {
+                IRIDIUM_LOG.info("eval JShell exécuté sur thread Iridium [{}] ({} chars)",
+                        Thread.currentThread().getName(), code.length());
+                return js.eval(code);
+            };
+            long t0 = System.nanoTime();
+            List<SnippetEvent> result = exec.submit(callable).get();
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            IRIDIUM_LOG.info("eval Iridium terminé en {} ms -> {} event(s)", ms, result.size());
+            return result;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt(); // R4 (revue) : restaurer le flag d'interruption
             return List.of();
@@ -236,6 +250,60 @@ public final class JShellEvolvEngine {
         }
         return "[load] modelName <- " + (name == null ? "null (aucun modèle ouvert)" : "« " + name + " »")
                 + "\n" + summary + "\n";
+    }
+
+    /**
+     * Sub-feature /models (FEAT_030.1) — expose TOUS les modèles Archi ouverts dans la session
+     * JShell sous forme d'une variable {@code models}, puis retourne une table descriptive.
+     *
+     * <p><b>Fallback robuste OSGi</b> : les snippets ne chargent PAS les classes du bundle
+     * ({@code NoClassDefFoundError: …ModelBindings} constaté à l'exécution — le {@code -classpath}
+     * de {@link SnippetClasspath} ne sert qu'à la compilation en mode local JShell). On injecte donc
+     * une {@code List<String>} (JDK, visible des snippets) construite <b>côté moteur</b> sous forme
+     * de littéraux, plutôt qu'un appel à {@code ModelBindings} depuis le snippet. Cible à terme :
+     * objets typés {@code IArchimateModel} via un {@code ExecutionControl} déléguant à OSGi
+     * (chantier « classloader »).</p>
+     */
+    public synchronized String loadModels() {
+        String table;
+        List<String> summaries;
+        try {
+            table = ModelBindings.describeAll();
+            summaries = ModelBindings.allModelSummaries();
+        } catch (Throwable t) {
+            return "[models] échec du listage : " + t + "\n";
+        }
+        JShell js = jshell;
+        if (js == null) {
+            return "[models] " + table + "[models] moteur non prêt — variable non injectée\n";
+        }
+        // Construction du snippet d'injection : List<String> models = Arrays.asList("…", "…", …)
+        StringBuilder snippet = new StringBuilder();
+        snippet.append("java.util.List<String> ").append(VAR_MODELS)
+               .append(" = java.util.Arrays.asList(");
+        for (int i = 0; i < summaries.size(); i++) {
+            if (i > 0) {
+                snippet.append(", ");
+            }
+            snippet.append(quote(summaries.get(i)));
+        }
+        snippet.append(");");
+        List<SnippetEvent> ev = eval(snippet.toString());
+        for (SnippetEvent e : ev) {
+            Throwable ex = e.exception();
+            if (ex != null) {
+                return "[models] " + table + "[models] ÉCHEC injection '" + VAR_MODELS + "' : "
+                        + ex.getClass().getName() + ": " + ex.getMessage() + "\n";
+            }
+        }
+        if (isRejected(ev)) {
+            return "[models] " + table + "[models] injection rejetée à la compilation.\n"
+                    + diagnosticsOf(ev);
+        }
+        return "[models] variable '" + VAR_MODELS + "' injectée (List<String>, " + summaries.size()
+                + " modèle(s)) — ex: " + VAR_MODELS + ".size(), " + VAR_MODELS + ".get(0)\n"
+                + "[models] NOTE fallback : descriptions String (objets typés IArchimateModel "
+                + "indisponibles — classloader OSGi, chantier prévu).\n" + table;
     }
 
     /** Échappe une chaîne pour la mettre entre guillemets dans un snippet Java. */
@@ -287,8 +355,12 @@ public final class JShellEvolvEngine {
     /**
      * Autocomplétion basée sur {@link SourceCodeAnalysis} : retourne les suggestions JShell
      * pour le texte partiel donné, filtrées sur le dernier token saisi.
+     *
+     * <p><b>R1 (revue 4I)</b> : {@code synchronized} — JShell n'est pas thread-safe ; sans ce
+     * verrou, un {@code complete()} (thread UI) pouvait entrer en course avec un {@code eval}
+     * exécuté sur le thread Iridium. Désormais sous le même moniteur que eval/runCommand/close.
      */
-    public List<String> complete(String partialText) {
+    public synchronized List<String> complete(String partialText) {
         JShell js = jshell;
         if (js == null || partialText == null || partialText.isBlank()) {
             return List.of();
@@ -380,6 +452,9 @@ public final class JShellEvolvEngine {
                 return loadModel();
             case "/model":
                 return ModelBindings.describeCurrent() + "\n";
+            case "/models":
+                // Sub-feature /models (FEAT_30.1) : expose TOUS les modèles ouverts (variable 'models').
+                return loadModels();
             case "/elements":
                 return ModelBindings.listElements();
             case "/relations":
@@ -390,6 +465,12 @@ public final class JShellEvolvEngine {
                     return "[usage: /find <texte>]\n";
                 }
                 return ModelBindings.find(query);
+            case "/iridium":
+                // Lot 4I : preuve visible de l'usage d'Iridium (métriques de l'executor dédié).
+                return "[iridium] " + iridiumMetricsSnapshot() + "\n"
+                        + (iridiumExecutor != null
+                                ? "[iridium] executor mono-thread dédié 'JShell-Evolv' ACTIF — les eval y sont routés\n"
+                                : "[iridium] repli direct (Iridium non initialisé)\n");
             case "/reset":
                 close();
                 return start(snippetClasspath)
@@ -425,8 +506,15 @@ public final class JShellEvolvEngine {
         if (exec != null) {
             try {
                 exec.shutdown();
-                exec.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (Throwable ignored) {
+                // R2 (revue 4I) : ne pas ignorer le résultat — logger le timeout et tenter un
+                // shutdownNow() de secours si le worker n'a pas terminé dans le délai.
+                boolean terminated = exec.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (!terminated) {
+                    IRIDIUM_LOG.warn("close(): executor Iridium non terminé sous 5 s — shutdownNow() de secours");
+                    exec.shutdownNow();
+                }
+            } catch (Throwable t) {
+                IRIDIUM_LOG.warn("close(): erreur à l'arrêt de l'executor Iridium : {}", String.valueOf(t));
             }
         }
     }

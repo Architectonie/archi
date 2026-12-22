@@ -31,15 +31,15 @@ import org.python.util.PythonInterpreter;
  * du modèle Archi. Aucun process externe, aucune config jdk.module (Jython est
  * un jar bundle, pas un module JDK).
  *
- * <b>Toggle FEAT_31</b> : la vue ne démarre l'interpréteur que si
- * {@link ArcFeatures#isActive(ArcFeatureId)} {@code FEAT_31_PYTHON_SHELL} est active
+ * <b>Toggle FEAT_031</b> : la vue ne démarre l'interpréteur que si
+ * {@link ArcFeatures#isActive(ArcFeatureId)} {@code FEAT_031_PYTHON_SHELL} est active
  * (défaut true, modifiable via {@code ArcFeatures.setActive}). Si désactivée,
  * la vue affiche un message et ne crée pas l'interpréteur.
  *
  * <b>Robustesse RCP</b> : try/catch + thread daemon ; aucune erreur ne fait
  * échouer le démarrage d'Archi / du plugin.
  *
- * Rollback FEAT_31 : retirer FEAT_31_PYTHON_SHELL de ArcFeatureId, la vue et la
+ * Rollback FEAT_031 : retirer FEAT_031_PYTHON_SHELL de ArcFeatureId, la vue et la
  * commande menu du plugin.xml.
  */
 public class PythonShellView extends ViewPart {
@@ -79,12 +79,12 @@ public class PythonShellView extends ViewPart {
 		evalButton.addListener(SWT.Selection, e -> evalInput());
 
 		// FEAT_31 toggle : ne démarrer que si la feature est active
-		if (ArcFeatures.isActive(ArcFeatureId.FEAT_31_PYTHON_SHELL)) {
+		if (ArcFeatures.isActive(ArcFeatureId.FEAT_031_PYTHON_SHELL)) {
 			output.setText("Démarrage de Jython embarqué (FEAT_31 active)...\n");
 			startJython();
 		} else {
 			output.setText("[FEAT_31 désactivée — Python Shell inactif. "
-					+ "Activer via ArcFeatures.setActive(FEAT_31_PYTHON_SHELL, true)]\n");
+					+ "Activer via ArcFeatures.setActive(FEAT_031_PYTHON_SHELL, true)]\n");
 		}
 	}
 

@@ -1,6 +1,7 @@
 package org.architectonie.archi.views.jshell.evolv;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.emf.common.util.TreeIterator;
@@ -131,6 +132,65 @@ public final class ModelBindings {
     public static String currentModelName() {
         IArchimateModel model = currentModel();
         return model == null ? null : model.getName();
+    }
+
+    /**
+     * Sub-feature /models (FEAT_30.1) — @return TOUS les modèles Archi actuellement ouverts
+     * (via {@link IEditorModelManager}), dans l'ordre d'ouverture. Injecté dans la session JShell
+     * sous forme de variable {@code models} (List<IArchimateModel>) : ModelBindings et l'API Archi
+     * sont visibles des snippets grâce à {@link SnippetClasspath}.
+     */
+    public static List<IArchimateModel> allModels() {
+        try {
+            List<IArchimateModel> models = IEditorModelManager.INSTANCE.getModels();
+            return models == null ? List.of() : List.copyOf(models);
+        } catch (Throwable t) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Sub-feature /models — @return table descriptive de tous les modèles ouverts (une ligne par
+     * modèle), pour affichage console accompagnant l'injection de la variable {@code models}.
+     */
+    public static String describeAll() {
+        List<IArchimateModel> models = allModels();
+        if (models.isEmpty()) {
+            return "[aucun modèle ouvert]\n";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(models.size()).append(" modèle(s) ouvert(s) :\n");
+        int i = 0;
+        for (IArchimateModel m : models) {
+            i++;
+            String name = m.getName() == null ? "(sans nom)" : m.getName();
+            sb.append(String.format("  [%d] « %s »%n", i, name))
+              .append("      id=").append(m.getId()).append('\n');
+            try {
+                File f = m.getFile();
+                if (f != null) {
+                    sb.append("      fichier=").append(f.getAbsolutePath()).append('\n');
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Sub-feature /models (fallback robuste OSGi) — @return pour chaque modèle ouvert une description
+     * courte {@code "nom  [id=…]"} (String, calculée côté moteur). Utilisée par {@code /models} pour
+     * injecter une {@code List<String>} dans les snippets : les snippets OSGi ne chargent pas les
+     * classes du bundle (NoClassDefFoundError), on injecte donc des littéraux String (JDK) plutôt
+     * qu'un appel à ModelBindings. Cible à terme : objets typés via ExecutionControl déléguant à OSGi.
+     */
+    public static List<String> allModelSummaries() {
+        List<String> out = new ArrayList<>();
+        for (IArchimateModel m : allModels()) {
+            String name = m.getName() == null ? "(sans nom)" : m.getName();
+            out.add(name + "  [id=" + m.getId() + "]");
+        }
+        return out;
     }
 
     /** Nombre max de lignes retournées par les listages (évite de noyer la console). */

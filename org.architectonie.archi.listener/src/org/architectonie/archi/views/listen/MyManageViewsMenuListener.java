@@ -23,7 +23,7 @@ public class MyManageViewsMenuListener implements IMenuListener {
             logger.error("No Active Window when trying and add dynamic nenu.");
         }
         else {
-            IWorkbenchPage page = window.getActivePage();
+        	IWorkbenchPage page = window.getActivePage();
             manager.removeAll(); // le registre central remplace les commandes statiques de secours
             List<IViewDescriptor> views = ViewRegistryUtils.getManagedViews();
             if (views.isEmpty()) {
@@ -35,8 +35,8 @@ public class MyManageViewsMenuListener implements IMenuListener {
 	                manager.add(new ToggleViewAction(page, view));
 	            }
             }
+            // Lot B : la voie « menu natif persistant » (event.doit=false) s'est révélée inefficace
+            // avec les items JFace — remplacée par la vue « Managed Views » à checkboxes (lot B2).
         }
     }
-	
-	
 }

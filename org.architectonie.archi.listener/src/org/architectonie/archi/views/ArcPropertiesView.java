@@ -124,13 +124,15 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		aspectBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		allAspectButton = new Button(aspectBar, SWT.TOGGLE);
 		allAspectButton.setText("Tous");
-		allAspectButton.setToolTipText("Toutes les properties (aucun filtre d'aspect)");
+		allAspectButton.setToolTipText("Tous les aspects — aucun filtre\n"
+				+ "Affiche toutes les properties, sans filtrage par aspect — "
+				+ ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
 		allAspectButton.setSelection(true);
 		allAspectButton.addListener(SWT.Selection, e -> applyAspectFilter(null));
 		for (ArtecAspectDefinition aspect : ArtecAspectDefinition.values()) {
 			Button b = new Button(aspectBar, SWT.TOGGLE);
 			b.setText(aspect.toggleLabel());
-			b.setToolTipText(aspect.getSignification() + " — filtrer les properties de cet aspect");
+			b.setToolTipText(aspect.tooltipText());
 			b.addListener(SWT.Selection, ev -> applyAspectFilter(aspect));
 			aspectToggleButtons.put(aspect, b);
 		}

@@ -53,6 +53,11 @@ public enum ArtecAspectDefinition {
             List.of("arc.ArcADR"),
             List.of("@adr.", "adr.", "@aspect.adr"));
 
+    /** Lot 4G — feature du « sélecteur d'aspects » dans Properties - Artec, référencée dans les
+     *  tooltips. Rattachée à l'aspectualisation transverse (validé utilisateur). Centralisée ici
+     *  pour aligner features et docs. */
+    public static final String ASPECT_FILTER_FEATURE = "#FEAT_0016";
+
     private final String symbol;
     private final String aspectKey;
     private final String label;
@@ -89,6 +94,17 @@ public enum ArtecAspectDefinition {
     /** Label court pour un toggle : symbole + nom (ex. "✓ Task"). */
     public String toggleLabel() {
         return symbol + " " + label;
+    }
+
+    /**
+     * Lot 4G — tooltip élégant du filtre : expose le concept « aspect », sa signification et la
+     * feature de référence. Format :
+     * « Aspect « X » <symbole> — <signification> » puis « Filtre les properties de cet aspect —
+     * <feature> ».
+     */
+    public String tooltipText() {
+        return "Aspect « " + label + " » " + symbol + " — " + signification
+                + "\nFiltre les properties de cet aspect — " + ASPECT_FILTER_FEATURE;
     }
 
     /**

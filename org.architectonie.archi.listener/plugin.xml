@@ -285,6 +285,16 @@
 	        class="org.architectonie.archi.views.CustomTerminalView"
 	        id="org.architectonie.archi.views.CustomTerminalView">
 	    </view>
+
+	    <!-- FEAT_037 (lot B2) : vue Managed Views — panneau à checkboxes pour engager/désengager
+	         les vues managées (remplace la voie « menu natif persistant », inefficace avec JFace) -->
+	    <view
+	        name="📚Managed Views - Artec"
+	        class="org.architectonie.archi.views.ManagedViewsView"
+	        category="org.archimatetool.category"
+	        id="org.architectonie.archi.views.ManagedViewsView"
+	        restorable="true">
+	    </view>
 	    
 	    <view
 	        name="♑Palette - Artec"

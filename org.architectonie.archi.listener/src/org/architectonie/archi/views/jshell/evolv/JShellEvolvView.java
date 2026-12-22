@@ -138,8 +138,8 @@ public class JShellEvolvView extends ViewPart {
     /** FEAT_30.1 : démarre le moteur JShell (si la feature est active) puis pré-charge « model ». */
     private void startEngineAndBootstrap() {
         if (!org.artec.archi.model.feature.ArcFeatures.isActive(
-                org.artec.archi.model.feature.ArcFeatureId.FEAT_30_1_JSHELL_EVOLV)) {
-            theme.append(output, "[FEAT_30.1 désactivée — activer via ArcFeatures.setActive(FEAT_30_1_JSHELL_EVOLV, true)]\n",
+                org.artec.archi.model.feature.ArcFeatureId.FEAT_030_1_JSHELL_EVOLV)) {
+            theme.append(output, "[FEAT_030.1 désactivée — activer via ArcFeatures.setActive(FEAT_030_1_JSHELL_EVOLV, true)]\n",
                     EvolvConsoleTheme.Kind.INFO);
             return;
         }

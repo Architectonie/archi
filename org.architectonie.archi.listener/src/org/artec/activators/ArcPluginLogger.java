@@ -104,16 +104,29 @@ public class ArcPluginLogger {
      * logger commons-logging dont le flux System.err peut avoir été capturé avant la redirection.
      */
     public static void logToView(String msg) {
-        addEarlyLine(msg); // historisé même si Logger - Artec n'est pas encore ouvert
+        logToView(null, msg);
+    }
+
+    /**
+     * Lot C — trace taggée par son <b>origine</b> (clé de feature, ex. {@code "FEAT_024"}), pour
+     * permettre le filtrage par feature/view dans « Logger - Artec » (conception C-a). Le tag est
+     * préfixé via {@link ArcLogTag#format(String, String)}.
+     *
+     * @param tag clé de feature sans « # » (ex. {@code "FEAT_024"}) ; null/blank = non taggé
+     * @param msg le message
+     */
+    public static void logToView(String tag, String msg) {
+        String line = ArcLogTag.format(tag, msg);
+        addEarlyLine(line); // historisé même si Logger - Artec n'est pas encore ouvert
         java.util.function.Consumer<String> sink = viewSink;
         if (sink != null) {
-            sink.accept(msg);
+            sink.accept(line);
         } else {
             Text w = textWidget;
             if (w != null && !w.isDisposed()) {
                 org.eclipse.swt.widgets.Display.getDefault().asyncExec(() -> {
                     if (!w.isDisposed()) {
-                        w.append(msg + "\n");
+                        w.append(line + "\n");
                     }
                 });
             }

@@ -6,9 +6,13 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.logging.Log;
+import org.artec.activators.ArcLogTag;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.hexa.python.ExaPythonMain;
 import org.artec.archi.console.ArcConsoleFilter;
@@ -17,6 +21,8 @@ import org.architectonie.archi.views.console.ArcConsolePalette;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.layout.RowLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Text;
@@ -40,6 +46,14 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 	private final List<String> allLines = Collections.synchronizedList(new ArrayList<>());
 	private volatile String currentFilter = "";
 
+	// Lot C — filtre par feature/view (conception C-a : logs taggés à la source via ArcLogTag).
+	/** Tags (clés de feature) cochés — thread-safe (lu par les threads d'émission, modifié par l'UI). */
+	private final Set<String> activeFeatureTags = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	/** true si le toggle « Tous » est actif (pas de filtre par feature). */
+	private volatile boolean allFeaturesActive = true;
+	private Button allFeaturesButton;
+	private final Map<String, Button> featureButtons = new LinkedHashMap<>();
+
 	@Override
 	public void createPartControl(Composite parent) {
         setPartName(ArtecViewRegistry.tabLabel(ID));
@@ -52,6 +66,9 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 			currentFilter = f == null ? "" : f.toLowerCase();
 			rerender();
 		}, "Filtrer les logs: termes séparés par des espaces (AND) — ↑/↓ = historique");
+
+		// Lot C — panel de toggles par feature/view (au-dessus de la zone de logs)
+		createFeatureFilterBar(parent);
 
 		text = new Text(parent, SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL | SWT.BORDER);
 		text.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
@@ -81,6 +98,9 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 		}
 		ArcPluginLogger.start(null);
 
+		// Lot C — pilote de tag à la source : trace d'initialisation taggée FEAT_035.
+		ArcPluginLogger.logToView("FEAT_035", "Logger - Artec initialisé — filtre par feature/view actif (lot C)");
+
 		// Exemple de log avec emoji
 		logger.warn("2. Bonjour Informatif, depuis la Vue, son logger ! Voici un emoji : 👁.👁");
 
@@ -91,6 +111,73 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 	}
 
 	private static final DateTimeFormatter LOG_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+	/**
+	 * Lot C — panel de toggles par feature/view, sur une ligne au-dessus de la zone de logs.
+	 * « Tous » (actif par défaut) désactive les toggles par feature ; le décocher les active pour
+	 * ne montrer que les logs taggés des features cochées (conception C-a, tag à la source).
+	 */
+	private void createFeatureFilterBar(Composite parent) {
+		Composite bar = new Composite(parent, SWT.NONE);
+		bar.setLayout(new RowLayout(SWT.HORIZONTAL));
+		bar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+		allFeaturesButton = new Button(bar, SWT.CHECK);
+		allFeaturesButton.setText("Tous");
+		allFeaturesButton.setSelection(true);
+		allFeaturesButton.setToolTipText("Tous les logs, sans filtre par feature — #FEAT_035");
+		allFeaturesButton.addListener(SWT.Selection, e -> {
+			allFeaturesActive = allFeaturesButton.getSelection();
+			updateFeatureButtonsState();
+			rerender();
+		});
+
+		// Lot C — filtre dédié « Unfeatured » : lignes NON taggées (sans feature d'origine).
+		Button unfeatured = new Button(bar, SWT.CHECK);
+		unfeatured.setText("∅ Unfeatured");
+		unfeatured.setToolTipText("Lignes sans tag de feature (non taggées à la source) — "
+				+ "cocher pour les montrer quand « Tous » est décoché");
+		unfeatured.setEnabled(false);
+		unfeatured.addListener(SWT.Selection, ev -> {
+			if (unfeatured.getSelection()) {
+				activeFeatureTags.add(ArcLogTag.UNFEATURED);
+			} else {
+				activeFeatureTags.remove(ArcLogTag.UNFEATURED);
+			}
+			rerender();
+		});
+		featureButtons.put(ArcLogTag.UNFEATURED, unfeatured);
+
+		for (ArtecViewDefinition view : ArtecViewDefinition.values()) {
+			String feat = view.getFeature();
+			if (feat == null || feat.isBlank()) {
+				continue;
+			}
+			String tag = feat.startsWith("#") ? feat.substring(1) : feat;
+			Button b = new Button(bar, SWT.CHECK);
+			// Lot C — label synthétique lisible (pas la référence #FEAT_xxx, illisible) ; la
+			// référence reste en tooltip pour la traçabilité.
+			b.setText(view.getSymbol() + " " + view.shortLabel());
+			b.setToolTipText(view.getLabel() + "  (" + feat + ") — ne montrer que les logs taggés " + feat);
+			b.setEnabled(false); // grisés tant que « Tous » est actif
+			b.addListener(SWT.Selection, ev -> {
+				if (b.getSelection()) {
+					activeFeatureTags.add(tag);
+				} else {
+					activeFeatureTags.remove(tag);
+				}
+				rerender();
+			});
+			featureButtons.put(tag, b);
+		}
+	}
+
+	/** Grise/active les toggles par feature selon l'état du toggle « Tous ». */
+	private void updateFeatureButtonsState() {
+		for (Button b : featureButtons.values()) {
+			b.setEnabled(!allFeaturesActive);
+		}
+	}
 
 	/** Lot 4H.1 (R2) — détecte une ligne déjà horodatée à la source (early lines) pour ne pas re-préfixer. */
 	private static final java.util.regex.Pattern ALREADY_TIMESTAMPED =
@@ -139,7 +226,7 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 				? line
 				: prefixWithTimestamp(line, LocalTime.now());
 		allLines.add(timestamped);
-		if (ArcConsoleFilter.matches(timestamped, currentFilter)) {
+		if (ArcLogTag.passesFilter(timestamped, allFeaturesActive, activeFeatureTags, currentFilter)) {
 			Display display = Display.getDefault();
 			if (display != null && !display.isDisposed()) {
 				display.asyncExec(() -> {
@@ -164,7 +251,7 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 			StringBuilder sb = new StringBuilder();
 			synchronized (allLines) {
 				for (String line : allLines) {
-					if (ArcConsoleFilter.matches(line, currentFilter)) {
+					if (ArcLogTag.passesFilter(line, allFeaturesActive, activeFeatureTags, currentFilter)) {
 						sb.append(line).append('\n');
 					}
 				}

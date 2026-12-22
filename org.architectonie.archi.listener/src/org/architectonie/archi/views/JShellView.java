@@ -80,9 +80,9 @@ public class JShellView extends ViewPart {
 	private void startJShell() {
 		// FEAT_30 toggle : ne démarrer que si la feature est active (défaut true)
 		if (!org.artec.archi.model.feature.ArcFeatures.isActive(
-				org.artec.archi.model.feature.ArcFeatureId.FEAT_30_JSHELL)) {
+				org.artec.archi.model.feature.ArcFeatureId.FEAT_030_JSHELL)) {
 			output.setText("[FEAT_30 désactivée — JShell inactif. "
-					+ "Activer via ArcFeatures.setActive(FEAT_30_JSHELL, true)]\n");
+					+ "Activer via ArcFeatures.setActive(FEAT_030_JSHELL, true)]\n");
 			return;
 		}
 		Thread t = new Thread(() -> {

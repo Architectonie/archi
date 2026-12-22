@@ -13,12 +13,12 @@ public enum ArtecViewDefinition {
     MCP("♈", "MCP - Artec", "org.architectonie.archi.views.ArtecMcpView",
             "#FEAT_032", "Bélier"),
     JSHELL("♌", "JShell - Artec", "org.architectonie.archi.views.JShellView",
-            "#FEAT_30", "Lion"),
+            "#FEAT_030", "Lion"),
     JSHELL_EVOLV("♋", "JShell Evolv. - Artec",
             "org.architectonie.archi.views.jshell.evolv.JShellEvolvView",
-            "#FEAT_30.1", "Cancer"),
+            "#FEAT_030.1", "Cancer"),
     PYTHON("⛎", "Python - Artec", "org.architectonie.archi.views.PythonShellView",
-            "#FEAT_31", "Serpentaire"),
+            "#FEAT_031", "Serpentaire"),
     PALETTE("♑", "Palette - Artec", "org.artec.view.ArcPaletteView",
             "#FEAT_015", "Capricorne"),
     SEARCH("♐", "Search - Artec", "org.architectonie.archi.views.SearchArtecView",
@@ -26,7 +26,11 @@ public enum ArtecViewDefinition {
     LOGGER("🪵", "Logger - Artec", "org.architectonie.archi.views.SimpleListenerView",
             "#FEAT_035", "Bois / bûche — log, dominance marron"),
     TERMINAL("⬛", "Terminal - Artec", "org.architectonie.archi.views.CustomTerminalView",
-            "#FEAT_036", "Écran noir — console, dominance noire");
+            "#FEAT_036", "Écran noir — console, dominance noire"),
+    /** Lot B2 — panneau à checkboxes pour engager/désengager les vues managées (remplace la voie
+     *  « menu natif persistant », inefficace avec JFace). Symbole 📚 (validé utilisateur). */
+    MANAGED_VIEWS("📚", "Managed Views - Artec", "org.architectonie.archi.views.ManagedViewsView",
+            "#FEAT_037", "Livres — registre/panneau des vues managées");
 
     private final String symbol;
     private final String label;
@@ -70,5 +74,20 @@ public enum ArtecViewDefinition {
     /** Label strict du menu Managed Views, avec suffixe de feature lorsqu'il existe. */
     public String menuLabel() {
         return feature.isEmpty() ? tabLabel() : tabLabel() + " " + feature;
+    }
+
+    /**
+     * Lot C généralisé — label synthétique court. <b>Source unique de vérité : le {@code shortLabel}
+     * du registre central {@link org.artec.archi.model.feature.ArcFeatureId}</b> (résolu via la
+     * feature de la vue) ; fallback sur le label sans le suffixe « - Artec » si la feature n'y est
+     * pas répertoriée.
+     */
+    public String shortLabel() {
+        org.artec.archi.model.feature.ArcFeatureId f =
+                org.artec.archi.model.feature.ArcFeatureId.fromKey(feature);
+        if (f != null) {
+            return f.shortLabel();
+        }
+        return label.replace(" - Artec", "").trim();
     }
 }

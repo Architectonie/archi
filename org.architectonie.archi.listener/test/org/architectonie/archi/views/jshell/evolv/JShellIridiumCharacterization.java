@@ -59,6 +59,15 @@ public final class JShellIridiumCharacterization {
                 }
             });
 
+            run("commande /iridium (preuve visible console)", () -> {
+                String out = engine.runCommand("/iridium");
+                System.out.println("   /iridium -> " + out.replace("\n", " | ").trim());
+                check(out.contains("[iridium]"), "préfixe [iridium] présent");
+                check(out.contains("ACTIF") || out.contains("completed="),
+                        "confirme l'usage d'Iridium ou affiche les métriques");
+                check(out.contains("completed="), "métriques affichées dans la console");
+            });
+
             run("Fermeture propre", () -> {
                 engine.close();
                 check(!engine.isReady(), "moteur arrêté");
