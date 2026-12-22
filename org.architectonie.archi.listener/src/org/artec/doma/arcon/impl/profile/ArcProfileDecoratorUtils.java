@@ -112,7 +112,16 @@ public class ArcProfileDecoratorUtils {
 		// arc.ArcRiskRealisedResponse) : PAS de createArcon legacy ici — initialisation
 		// générique via la façade : identité naturelle + peuplement par aspect + strip
 		// (seul l'attribut maître de chaque aspect reste persisté, ex. @risk.Status).
-		if (concept instanceof IArchimateElement el && ArcGenericArchifieds.isAdapted(el)) {
+		//
+		// L1 : pack() est une INITIALISATION (identité naturelle + défauts + strip) — une
+		// action de création, pas une décoration. Il ne doit pas muter une réouverture
+		// legacy : les profils dont le Refactor est désactivé pendant la migration
+		// progressive (arc.ArcJourney et arc.ArcTaskEvent, cf.
+		// ArcGenericArchifieds.REFACTOR_DISABLED_PROFILE_NAMES, arbitrage E4/E5) sont exclus
+		// par isRefactorEnabled. Sans cette garde, une Journey legacy rouverte se voyait
+		// poser @natural.Id et ses valeurs par défaut à la simple ouverture d'un diagramme.
+		if (concept instanceof IArchimateElement el && ArcGenericArchifieds.isAdapted(el)
+				&& ArcGenericArchifieds.isRefactorEnabled(el)) {
 			ArcGenericArchifieds.wrap(el).edit().pack();
 		}
 

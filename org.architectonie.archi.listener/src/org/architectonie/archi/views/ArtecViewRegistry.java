@@ -42,4 +42,14 @@ public final class ArtecViewRegistry {
     public static String menuLabel(String viewId) {
         return findByViewId(viewId).map(ArtecViewDefinition::menuLabel).orElse(viewId);
     }
+
+    /**
+     * Lot C généralisé — label synthétique court avec symbole, ex. {@code "♏ Properties"}.
+     * Source de vérité : {@link ArtecViewDefinition#shortLabel()} qui délègue à ArcFeatureId.
+     */
+    public static String shortLabel(String viewId) {
+        return findByViewId(viewId)
+                .map(d -> d.getSymbol() + " " + d.shortLabel())
+                .orElse(viewId);
+    }
 }

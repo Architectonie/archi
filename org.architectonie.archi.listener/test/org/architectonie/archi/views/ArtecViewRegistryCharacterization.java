@@ -23,7 +23,7 @@ public final class ArtecViewRegistryCharacterization {
     }
 
     public static void main(String[] args) throws Exception {
-        registryContainsNineUniqueViews();
+        registryContainsTenUniqueViews();
         strictLabelsAndMeanings();
         pluginXmlMatchesRegistry(args.length == 0 ? "plugin.xml" : args[0]);
         documentationMatchesRegistry(args.length < 2 ? "docs/managed-views.md" : args[1]);
@@ -31,15 +31,15 @@ public final class ArtecViewRegistryCharacterization {
                 + " checks (Enum, plugin.xml, Managed Views et documentation)");
     }
 
-    private static void registryContainsNineUniqueViews() {
-        checkEquals(9, ArtecViewRegistry.managedViews().size(), "Neuf vues managées");
+    private static void registryContainsTenUniqueViews() {
+        checkEquals(10, ArtecViewRegistry.managedViews().size(), "Dix vues managées");
         Set<String> ids = new HashSet<>();
         for (ArtecViewDefinition view : ArtecViewRegistry.managedViews()) {
             ids.add(view.getViewId());
             checkSame(view, ArtecViewRegistry.findByViewId(view.getViewId()).orElseThrow(),
                     "Recherche par ID de " + view.name());
         }
-        checkEquals(9, ids.size(), "IDs de vues uniques");
+        checkEquals(10, ids.size(), "IDs de vues uniques");
         checkEquals(true, ArtecViewRegistry.findByViewId("unknown").isEmpty(),
                 "ID inconnu absent du registre");
         checkEquals("unknown", ArtecViewRegistry.tabLabel("unknown"),
@@ -52,11 +52,11 @@ public final class ArtecViewRegistryCharacterization {
         checkDefinition(ArtecViewDefinition.MCP,
                 "♈MCP - Artec", "♈MCP - Artec #FEAT_032", "Bélier");
         checkDefinition(ArtecViewDefinition.JSHELL,
-                "♌JShell - Artec", "♌JShell - Artec #FEAT_30", "Lion");
+                "♌JShell - Artec", "♌JShell - Artec #FEAT_030", "Lion");
         checkDefinition(ArtecViewDefinition.JSHELL_EVOLV,
-                "♋JShell Evolv. - Artec", "♋JShell Evolv. - Artec #FEAT_30.1", "Cancer");
+                "♋JShell Evolv. - Artec", "♋JShell Evolv. - Artec #FEAT_030.1", "Cancer");
         checkDefinition(ArtecViewDefinition.PYTHON,
-                "⛎Python - Artec", "⛎Python - Artec #FEAT_31", "Serpentaire");
+                "⛎Python - Artec", "⛎Python - Artec #FEAT_031", "Serpentaire");
         checkDefinition(ArtecViewDefinition.PALETTE,
                 "♑Palette - Artec", "♑Palette - Artec #FEAT_015", "Capricorne");
         checkDefinition(ArtecViewDefinition.SEARCH,
@@ -65,6 +65,8 @@ public final class ArtecViewRegistryCharacterization {
                 "🪵Logger - Artec", "🪵Logger - Artec #FEAT_035", "Bois / bûche — log, dominance marron");
         checkDefinition(ArtecViewDefinition.TERMINAL,
                 "⬛Terminal - Artec", "⬛Terminal - Artec #FEAT_036", "Écran noir — console, dominance noire");
+        checkDefinition(ArtecViewDefinition.MANAGED_VIEWS,
+                "📚Managed Views - Artec", "📚Managed Views - Artec #FEAT_037", "Livres — registre/panneau des vues managées");
     }
 
     private static void checkDefinition(ArtecViewDefinition view, String tabLabel,
@@ -94,7 +96,7 @@ public final class ArtecViewRegistryCharacterization {
             Element view = (Element) views.item(i);
             viewNames.put(view.getAttribute("id"), view.getAttribute("name"));
         }
-        checkEquals(9, viewNames.size(), "Neuf déclarations de vues dans plugin.xml");
+        checkEquals(10, viewNames.size(), "Dix déclarations de vues dans plugin.xml");
         for (ArtecViewDefinition view : ArtecViewRegistry.managedViews()) {
             checkEquals(view.tabLabel(), viewNames.get(view.getViewId()),
                     "Déclaration plugin.xml de " + view.name());
@@ -120,8 +122,8 @@ public final class ArtecViewRegistryCharacterization {
                     : ((Element) parameters.item(0)).getAttribute("value");
             commandLabels.put(viewId, command.getAttribute("label"));
         }
-        checkEquals(9, commands.getLength(), "Neuf commandes Managed Views");
-        checkEquals(9, commandLabels.size(), "Neuf IDs de vues dans Managed Views");
+        checkEquals(10, commands.getLength(), "Dix commandes Managed Views");
+        checkEquals(10, commandLabels.size(), "Dix IDs de vues dans Managed Views");
         for (ArtecViewDefinition view : ArtecViewRegistry.managedViews()) {
             checkEquals(view.menuLabel(), commandLabels.get(view.getViewId()),
                     "Commande Managed Views de " + view.name());

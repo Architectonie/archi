@@ -6,7 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * FEAT_30.1 — Construction du classpath des snippets JShell.
+ * FEAT_030.1 — Construction du classpath des snippets JShell.
  *
  * <p>Le JShell embarqué (exécution « local ») charge les classes des snippets via un classloader
  * bâti à partir de l'option {@code -classpath} : sans cela, les classes des bundles OSGi

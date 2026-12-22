@@ -18,7 +18,7 @@ import jdk.jshell.SnippetEvent;
 import jdk.jshell.SourceCodeAnalysis;
 
 /**
- * FEAT_30.1 — Moteur JShell embarqué de la vue « JShell (Evolv.) ».
+ * FEAT_030.1 — Moteur JShell embarqué de la vue « JShell (Evolv.) ».
  *
  * <p>Classe volontairement <b>indépendante de SWT</b> : elle encapsule le cycle de vie de
  * {@link jdk.jshell.JShell} (démarrage in-process, évaluation, autocomplétion via
@@ -35,7 +35,8 @@ public final class JShellEvolvEngine {
      */
     public static final String VAR_MODEL_NAME = "modelName";
     public static final String VAR_MODEL_SUMMARY = "modelSummary";
-    /** Sub-feature /models — variable exposant TOUS les modèles ouverts (List<IArchimateModel>). */
+    /** Sub-feature /models — variable exposant TOUS les modèles ouverts. Fallback OSGi : {@code List<String>}
+     *  de descriptions (objets typés {@code IArchimateModel} indisponibles — classloader snippets, chantier prévu). */
     public static final String VAR_MODELS = "models";
 
     /** Aide des commandes slash (l'API JShell.eval ne les traite pas : /vars, /list... sont REJECTED). */
@@ -43,7 +44,7 @@ public final class JShellEvolvEngine {
             "Commandes : /help /load /model /models /elements /relations /find <texte> /iridium /list /vars /methods /types /imports /reset /clear /exit\n"
             + "  /load    recharge le modèle courant (actif) -> variables 'modelName' et 'modelSummary'\n"
             + "  /model   résumé du modèle courant (id, fichier, compteurs)\n"
-            + "  /models  expose TOUS les modèles ouverts -> variable 'models' (List<IArchimateModel>) + table\n"
+            + "  /models  expose TOUS les modèles ouverts -> variable 'models' (List<String> de descriptions, fallback OSGi) + table\n"
             + "  /elements, /relations, /find <texte>  listent les entités en mémoire du modèle courant\n"
             + "  /iridium    métriques de l'executor Iridium dédié (preuve que les eval y sont routés)\n"
             + "Exemples Java viables :\n"
@@ -225,7 +226,7 @@ public final class JShellEvolvEngine {
     }
 
     /**
-     * FEAT_30.1 — Charge le modèle Archi courant (actif) et l'expose dans la session JShell.
+     * FEAT_030.1 — Charge le modèle Archi courant (actif) et l'expose dans la session JShell.
      *
      * <p>Côté moteur (classloader du bundle — seul fiable en OSGi, les snippets ne peuvent pas
      * charger de classes de bundle à l'exécution), on renseigne les variables de session
@@ -448,12 +449,12 @@ public final class JShellEvolvEngine {
                         .reduce((a, b) -> a + "\n" + b)
                         .orElse("[aucun import]") + "\n";
             case "/load":
-                // FEAT_30.1 : charge le modèle courant (actif) dans la session (variables modelName/modelSummary)
+                // FEAT_030.1 : charge le modèle courant (actif) dans la session (variables modelName/modelSummary)
                 return loadModel();
             case "/model":
                 return ModelBindings.describeCurrent() + "\n";
             case "/models":
-                // Sub-feature /models (FEAT_30.1) : expose TOUS les modèles ouverts (variable 'models').
+                // Sub-feature /models (FEAT_030.1) : expose TOUS les modèles ouverts (variable 'models').
                 return loadModels();
             case "/elements":
                 return ModelBindings.listElements();

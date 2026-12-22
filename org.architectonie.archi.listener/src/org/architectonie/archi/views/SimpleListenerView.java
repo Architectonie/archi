@@ -54,6 +54,10 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 	private Button allFeaturesButton;
 	private final Map<String, Button> featureButtons = new LinkedHashMap<>();
 
+	// Lot C (revue LOG-C2) — flux d'origine capturés avant redirection, pour les restaurer au dispose.
+	private PrintStream origOut;
+	private PrintStream origErr;
+
 	@Override
 	public void createPartControl(Composite parent) {
         setPartName(ArtecViewRegistry.tabLabel(ID));
@@ -86,6 +90,9 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 		ArcPluginLogger.setViewSink(this::onLine);
 
 		// Rediriger System.out et System.err vers la vue (avec filtrage via lineListener)
+		// Lot C (revue LOG-C2) : capturer les flux d'origine AVANT redirection pour les restaurer au dispose.
+		origOut = System.out;
+		origErr = System.err;
 		ViewOutputStream outputStream = new ViewOutputStream(text);
 		outputStream.setLineListener(this::onLine);
 		PrintStream printStream = new PrintStream(outputStream, true, StandardCharsets.UTF_8);
@@ -267,6 +274,16 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 
 	@Override
 	public void dispose() {
+		// Lot C (revue LOG-C2) : détacher le sink et le widget pour ne pas fuiter vers une vue disposée,
+		// et restaurer les flux System.out/err d'origine (redirigés à la création).
+		ArcPluginLogger.setViewSink(null);
+		ArcPluginLogger.setTextWidget(null);
+		if (origOut != null) {
+			System.setOut(origOut);
+		}
+		if (origErr != null) {
+			System.setErr(origErr);
+		}
 		if (palette != null) {
 			palette.dispose();
 		}

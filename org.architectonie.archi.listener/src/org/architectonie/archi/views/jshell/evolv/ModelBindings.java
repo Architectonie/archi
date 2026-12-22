@@ -22,7 +22,7 @@ import com.archimatetool.model.IIdentifier;
 import com.archimatetool.model.INameable;
 
 /**
- * FEAT_30.1 — Pont statique entre le JShell embarqué et le modèle Archi courant.
+ * FEAT_030.1 — Pont statique entre le JShell embarqué et le modèle Archi courant.
  *
  * <p>Cette classe est volontairement <b>indépendante de SWT</b> : elle est appelée depuis
  * les snippets JShell (mémoire RCP partagée) pour pré-charger la variable {@code model} :
@@ -135,7 +135,7 @@ public final class ModelBindings {
     }
 
     /**
-     * Sub-feature /models (FEAT_30.1) — @return TOUS les modèles Archi actuellement ouverts
+     * Sub-feature /models (FEAT_030.1) — @return TOUS les modèles Archi actuellement ouverts
      * (via {@link IEditorModelManager}), dans l'ordre d'ouverture. Injecté dans la session JShell
      * sous forme de variable {@code models} (List<IArchimateModel>) : ModelBindings et l'API Archi
      * sont visibles des snippets grâce à {@link SnippetClasspath}.

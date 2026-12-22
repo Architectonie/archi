@@ -20,13 +20,13 @@ import jdk.jshell.Snippet;
 import jdk.jshell.SnippetEvent;
 
 /**
- * View RCP « JShell embarqué » — FEAT_30 - JShell Integration.
+ * View RCP « JShell embarqué » — FEAT_030 - JShell Integration.
  *
  * JShell est chargé <b>dans le processus RCP</b> (API jdk.jshell), rendu possible par :
- *   - archi.product : org.osgi.framework.system.packages.extra=jshell   (FEAT_30, commenté)
- *   - MANIFEST.MF listener : Import-Package: jshell                     (FEAT_30)
+ *   - archi.product : org.osgi.framework.system.packages.extra=jshell   (FEAT_030, commenté)
+ *   - MANIFEST.MF listener : Import-Package: jshell                     (FEAT_030)
  *
- * <b>Revenir en arrière (rollback FEAT_30)</b> : supprimer la property dans archi.product,
+ * <b>Revenir en arrière (rollback FEAT_030)</b> : supprimer la property dans archi.product,
  * retirer jshell du Import-Package du MANIFEST, et restaurer cette classe en process externe.
  *
  * Grâce à l'embarqué, le JShell partage la mémoire du RCP : accès direct aux entités
@@ -51,9 +51,9 @@ public class JShellView extends ViewPart {
 		parent.setLayout(new GridLayout(1, false));
 
 		Label title = new Label(parent, SWT.WRAP);
-		// FEAT_30 : classpath = celui du bundle (artec-*) + mémoire RCP partagée
+		// FEAT_030 : classpath = celui du bundle (artec-*) + mémoire RCP partagée
 		title.setText(ArtecViewRegistry.tabLabel(ID)
-				+ " (#FEAT_30) — in-process, accès aux entités du modèle Archi");
+				+ " (#FEAT_030) — in-process, accès aux entités du modèle Archi");
 		title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		output = new StyledText(parent, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL | SWT.READ_ONLY);
@@ -76,12 +76,12 @@ public class JShellView extends ViewPart {
 		startJShell();
 	}
 
-	/** FEAT_30 : démarre JShell in-process, protégé, et uniquement si la feature est active. */
+	/** FEAT_030 : démarre JShell in-process, protégé, et uniquement si la feature est active. */
 	private void startJShell() {
-		// FEAT_30 toggle : ne démarrer que si la feature est active (défaut true)
+		// FEAT_030 toggle : ne démarrer que si la feature est active (défaut true)
 		if (!org.artec.archi.model.feature.ArcFeatures.isActive(
 				org.artec.archi.model.feature.ArcFeatureId.FEAT_030_JSHELL)) {
-			output.setText("[FEAT_30 désactivée — JShell inactif. "
+			output.setText("[FEAT_030 désactivée — JShell inactif. "
 					+ "Activer via ArcFeatures.setActive(FEAT_030_JSHELL, true)]\n");
 			return;
 		}
@@ -99,15 +99,15 @@ public class JShellView extends ViewPart {
 					jshell.eval("import java.net.*;"); // warmup
 				}
 				Display.getDefault().asyncExec(() ->
-						output.append("JShell embarqué prêt (FEAT_30). Mémoire RCP partagée.\n> "));
+						output.append("JShell embarqué prêt (FEAT_030). Mémoire RCP partagée.\n> "));
 			} catch (Throwable e) {
 				jshellFailed = true;
 				final String msg = String.valueOf(e);
 				Display.getDefault().asyncExec(() ->
-						output.append("\n[JShell indisponible — Archi non affecté. Rollback FEAT_30 : retirer system.packages.extra]\n"
+						output.append("\n[JShell indisponible — Archi non affecté. Rollback FEAT_030 : retirer system.packages.extra]\n"
 								+ msg + "\n> "));
 			}
-		}, "jshell-embedded-daemon"); // FEAT_30
+		}, "jshell-embedded-daemon"); // FEAT_030
 		t.setDaemon(true);
 		t.start();
 	}
@@ -144,7 +144,7 @@ public class JShellView extends ViewPart {
 			} catch (Throwable e) {
 				Display.getDefault().asyncExec(() -> output.append("[erreur eval] " + e + "\n> "));
 			}
-		}, "jshell-eval-daemon"); // FEAT_30
+		}, "jshell-eval-daemon"); // FEAT_030
 		eval.setDaemon(true);
 		eval.start();
 	}
@@ -155,7 +155,7 @@ public class JShellView extends ViewPart {
 	}
 
 	/**
-	 * FEAT_30 : classpath du plugin (Bundle-ClassPath) pour que le JShell embarqué
+	 * FEAT_030 : classpath du plugin (Bundle-ClassPath) pour que le JShell embarqué
 	 * voie aussi les classes artec-* en plus de la mémoire RCP.
 	 */
 	private static String buildPluginClasspath() {
@@ -186,7 +186,7 @@ public class JShellView extends ViewPart {
 		try {
 			if (jshell != null) jshell.close();
 		} catch (Throwable ignored) {
-			// FEAT_30 rollback-safe : jamais propager dans le cycle de vie RCP
+			// FEAT_030 rollback-safe : jamais propager dans le cycle de vie RCP
 		}
 		super.dispose();
 	}

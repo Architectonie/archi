@@ -19,9 +19,19 @@ public final class ArcLogTag {
     private ArcLogTag() {
     }
 
-    /** Ligne taggée, avec préfixe horaire optionnel : « HH:mm:ss [TAG] msg » ou « [TAG] msg ». */
+    /**
+     * Ligne taggée, avec préfixe horaire optionnel. Deux formats reconnus, tous deux restreints aux
+     * clés de feature {@code FEAT_…} (réserve revue LOG-R1 : éviter les faux positifs type
+     * {@code [INFO]} / {@code [main]} / messages métier commençant par un crochet) :
+     * <ul>
+     *   <li>{@code [FEAT_xxx] msg} — format structuré posé par {@link #format(String, String)} ;</li>
+     *   <li>{@code #FEAT_xxx msg} — préfixe texte DÉJÀ utilisé par de nombreux émetteurs existants.</li>
+     * </ul>
+     * Le groupe 1 capture le format {@code [FEAT_xxx]}, le groupe 2 le format {@code #FEAT_xxx}.
+     */
     private static final Pattern TAGGED = Pattern.compile(
-            "^(?:\\d{2}:\\d{2}:\\d{2} )?\\[([A-Za-z0-9_.-]+)\\]\\s?(.*)$", Pattern.DOTALL);
+            "^(?:\\d{2}:\\d{2}:\\d{2} )?(?:\\[(FEAT_[0-9A-Za-z_.]+)\\]|#(FEAT_[0-9A-Za-z_.]+))\\s?(.*)$",
+            Pattern.DOTALL);
 
     /**
      * Lot C — tag virtuel représentant les lignes <b>non taggées</b> (sans feature d'origine).
@@ -38,13 +48,18 @@ public final class ArcLogTag {
         return "[" + tag + "] " + (msg == null ? "" : msg);
     }
 
-    /** @return le tag en tête de ligne (après l'heure éventuelle), ou null si non taggée. */
+    /** @return le tag en tête de ligne (après l'heure éventuelle), normalisé sans « # »/crochets,
+     *         ou null si non taggée. Reconnaît {@code [TAG]} et {@code #FEAT_xxx}. */
     public static String parseTag(String line) {
         if (line == null) {
             return null;
         }
         Matcher m = TAGGED.matcher(line);
-        return m.matches() ? m.group(1) : null;
+        if (!m.matches()) {
+            return null;
+        }
+        // group(1) = format [TAG] ; group(2) = format #FEAT_xxx (déjà sans '#' dans le capture).
+        return m.group(1) != null ? m.group(1) : m.group(2);
     }
 
     /**

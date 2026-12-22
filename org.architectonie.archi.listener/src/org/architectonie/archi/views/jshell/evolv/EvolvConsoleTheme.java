@@ -1,5 +1,6 @@
 package org.architectonie.archi.views.jshell.evolv;
 
+import org.architectonie.archi.views.console.ArcConsoleColorRegistry;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyleRange;
 import org.eclipse.swt.custom.StyledText;
@@ -7,7 +8,7 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.widgets.Display;
 
 /**
- * FEAT_30.1 — Thème coloré de la console « JShell (Evolv.) ».
+ * FEAT_030.1 — Thème coloré de la console « JShell (Evolv.) ».
  *
  * <p>Encapsule la palette de couleurs et l'ajout stylé (StyleRange) dans le StyledText :
  * prompt, écho de saisie, résultat, erreur, info, sortie standard des snippets.
@@ -31,12 +32,13 @@ public final class EvolvConsoleTheme {
     private final Color stdoutColor;
 
     public EvolvConsoleTheme(Display display) {
-        promptColor = new Color(display, 0, 180, 180);   // cyan soutenu
-        echoColor = new Color(display, 220, 220, 220);   // blanc cassé
-        resultColor = new Color(display, 80, 200, 80);   // vert
-        errorColor = new Color(display, 230, 70, 70);    // rouge
-        infoColor = new Color(display, 230, 200, 80);    // jaune
-        stdoutColor = new Color(display, 160, 160, 160); // gris clair
+        // Lot D — couleurs centralisées dans le registre ArcConsoleColorRegistry (jamais en dur).
+        promptColor = ArcConsoleColorRegistry.create(display, ArcConsoleColorRegistry.JSHELL_PROMPT_FG);
+        echoColor = ArcConsoleColorRegistry.create(display, ArcConsoleColorRegistry.JSHELL_ECHO_FG);
+        resultColor = ArcConsoleColorRegistry.create(display, ArcConsoleColorRegistry.JSHELL_RESULT_FG);
+        errorColor = ArcConsoleColorRegistry.create(display, ArcConsoleColorRegistry.JSHELL_ERROR_FG);
+        infoColor = ArcConsoleColorRegistry.create(display, ArcConsoleColorRegistry.JSHELL_INFO_FG);
+        stdoutColor = ArcConsoleColorRegistry.create(display, ArcConsoleColorRegistry.JSHELL_STDOUT_FG);
     }
 
     /** Ajoute du texte stylé à la fin du StyledText. */

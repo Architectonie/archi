@@ -152,6 +152,11 @@ public class ManagedViewsView extends ViewPart {
     @Override
     public void setFocus() {
         refreshOrRebuild();
+        // Réserve revue groupée UI n°1 : rendre le focus clavier à la table (navigation flèches/Espace
+        // pour toggler) quand le workbench active la vue — sans cela le focus restait où il était.
+        if (table != null && !table.isDisposed()) {
+            table.setFocus();
+        }
     }
 
     /**
@@ -196,19 +201,11 @@ public class ManagedViewsView extends ViewPart {
 
     /**
      * @return la description fonctionnelle de la feature référencée, résolue via {@link ArcFeatureId}
-     *         (tronquée à la 1re phrase) ; "" si introuvable.
+     *         (source unique de vérité, réserve revue UI n°3) tronquée à la 1re phrase ; "" si absente.
      */
     private static String functionalDescription(String featureRef) {
-        if (featureRef == null || featureRef.isBlank()) {
-            return "";
-        }
-        String key = featureRef.startsWith("#") ? featureRef.substring(1) : featureRef;
-        for (ArcFeatureId f : ArcFeatureId.values()) {
-            if (f.key().equals(key)) {
-                return firstSentence(f.description());
-            }
-        }
-        return "";
+        ArcFeatureId f = ArcFeatureId.fromKey(featureRef);
+        return f != null ? firstSentence(f.description()) : "";
     }
 
     /** @return la 1re phrase d'un texte (jusqu'au premier ". "), tronquée à ~90 caractères. */

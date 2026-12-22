@@ -24,7 +24,7 @@ import org.python.core.PyFile;
 import org.python.util.PythonInterpreter;
 
 /**
- * View RCP « Python - Artec » — FEAT_31 - Python Shell Integration.
+ * View RCP « Python - Artec » — FEAT_031 - Python Shell Integration.
  *
  * Interpréteur <b>Jython embarqué in-process</b> (jar lib/jython-standalone-2.7.4.jar
  * du Bundle-ClassPath), donc même mémoire que le RCP : accès direct aux entités
@@ -59,7 +59,7 @@ public class PythonShellView extends ViewPart {
 
 		Label title = new Label(parent, SWT.WRAP);
 		title.setText(ArtecViewRegistry.tabLabel(ID)
-				+ " — #FEAT_31 — Jython embarqué in-process (accès modèle Archi)");
+				+ " — #FEAT_031 — Jython embarqué in-process (accès modèle Archi)");
 		title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
 		output = new StyledText(parent, SWT.BORDER | SWT.MULTI | SWT.V_SCROLL | SWT.H_SCROLL | SWT.READ_ONLY);
@@ -78,17 +78,17 @@ public class PythonShellView extends ViewPart {
 		evalButton.setText("Évaluer");
 		evalButton.addListener(SWT.Selection, e -> evalInput());
 
-		// FEAT_31 toggle : ne démarrer que si la feature est active
+		// FEAT_031 toggle : ne démarrer que si la feature est active
 		if (ArcFeatures.isActive(ArcFeatureId.FEAT_031_PYTHON_SHELL)) {
-			output.setText("Démarrage de Jython embarqué (FEAT_31 active)...\n");
+			output.setText("Démarrage de Jython embarqué (FEAT_031 active)...\n");
 			startJython();
 		} else {
-			output.setText("[FEAT_31 désactivée — Python Shell inactif. "
+			output.setText("[FEAT_031 désactivée — Python Shell inactif. "
 					+ "Activer via ArcFeatures.setActive(FEAT_031_PYTHON_SHELL, true)]\n");
 		}
 	}
 
-	/** FEAT_31 : démarre un PythonInterpreter in-process, protégé. */
+	/** FEAT_031 : démarre un PythonInterpreter in-process, protégé. */
 	private void startJython() {
 		Thread t = new Thread(() -> {
 			try {
@@ -98,14 +98,14 @@ public class PythonShellView extends ViewPart {
 				// Redirige stdout/stderr Python vers un buffer qu'on lit après chaque eval
 				interpreter.exec("import sys");
 				Display.getDefault().asyncExec(() ->
-						output.append("Jython prêt (FEAT_31). Mémoire RCP partagée.\n>>> "));
+						output.append("Jython prêt (FEAT_031). Mémoire RCP partagée.\n>>> "));
 			} catch (Throwable e) {
 				failed = true;
 				final String msg = String.valueOf(e);
 				Display.getDefault().asyncExec(() ->
 						output.append("\n[Jython indisponible — Archi non affecté]\n" + msg + "\n>>> "));
 			}
-		}, "jython-embedded-daemon"); // FEAT_31
+		}, "jython-embedded-daemon"); // FEAT_031
 		t.setDaemon(true);
 		t.start();
 	}
@@ -151,7 +151,7 @@ public class PythonShellView extends ViewPart {
 			} catch (Throwable e) {
 				Display.getDefault().asyncExec(() -> output.append("[erreur] " + e + "\n>>> "));
 			}
-		}, "jython-eval-daemon"); // FEAT_31
+		}, "jython-eval-daemon"); // FEAT_031
 		eval.setDaemon(true);
 		eval.start();
 	}
@@ -166,7 +166,7 @@ public class PythonShellView extends ViewPart {
 		try {
 			if (interpreter != null) interpreter.close();
 		} catch (Throwable ignored) {
-			// FEAT_31 rollback-safe
+			// FEAT_031 rollback-safe
 		}
 		super.dispose();
 	}

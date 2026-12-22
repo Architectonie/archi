@@ -28,6 +28,8 @@ import org.eclipse.swt.layout.RowLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.graphics.Color;
+import org.architectonie.archi.views.console.ArcConsoleColorRegistry;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
@@ -86,6 +88,8 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	private volatile String currentFilter = "";
 	/** Lot 4G.2 — aspect sélectionné pour le filtrage de vue (null = "Tous"). */
 	private volatile ArtecAspectDefinition currentAspectFilter = null;
+	/** Lot « 3 états » — teinte bleutée des aspects éligibles non activés (créée lazy, disposée dans dispose). */
+	private Color eligibleInactiveBg;
 	private final java.util.Map<IWorkbenchPart, SourceRegistration> sourceRegistrations =
 			new java.util.concurrent.ConcurrentHashMap<>();
 	private final java.util.Map<SelectionSource, org.eclipse.jface.action.Action> selectionToggles =
@@ -942,6 +946,70 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		}
 	}
 
+	/**
+	 * Lot « 3 états » — met à jour l'état visuel de chaque toggle d'aspect selon l'entité courante :
+	 * INELIGIBLE → grisé (disabled, fond standard) ; ELIGIBLE_INACTIVE → grisé-bleuté (disabled +
+	 * fond bleuté) ; ACTIVE → checkbox active (enabled, filtrable). Si l'aspect actuellement filtré
+	 * n'est plus ACTIVE sur la nouvelle entité, le filtre est réinitialisé sur « Tous ».
+	 */
+	private void updateAspectToggleStates() {
+		IArchimateConcept concept = (currentObject instanceof IArchimateConcept c) ? c : null;
+		for (java.util.Map.Entry<ArtecAspectDefinition, Button> entry : aspectToggleButtons.entrySet()) {
+			ArtecAspectDefinition aspect = entry.getKey();
+			Button b = entry.getValue();
+			if (b == null || b.isDisposed()) {
+				continue;
+			}
+			ArtecAspectDefinition.AspectState state = aspect.stateOn(concept);
+			switch (state) {
+				case ACTIVE -> {
+					b.setEnabled(true);
+					b.setBackground(null);
+				}
+				case ELIGIBLE_INACTIVE -> {
+					b.setEnabled(false);
+					b.setBackground(eligibleInactiveBg());
+				}
+				case INELIGIBLE -> {
+					b.setEnabled(false);
+					b.setBackground(null);
+				}
+			}
+			// Revue « 3 états » R2 : indice NON-Couleur en texte — sous Windows, les contrôles
+			// désactivés sont dessinés par le thème OS et ignorent le background custom, ce qui
+			// peut rendre INELIGIBLE et ELIGIBLE_INACTIVE visuellement indiscernables.
+			b.setToolTipText(aspect.tooltipText() + "\nÉtat sur cette entité : " + stateLabel(state));
+		}
+		// Si le filtre courant porte sur un aspect qui n'est plus ACTIVE, revenir à « Tous ».
+		if (currentAspectFilter != null
+				&& currentAspectFilter.stateOn(concept) != ArtecAspectDefinition.AspectState.ACTIVE) {
+			currentAspectFilter = null;
+			refreshAspectToggleVisual();
+		}
+	}
+
+	/**
+	 * Revue « 3 états » R2 — libellé texte de l'état (indice non-couleur) : sous Windows, les
+	 * contrôles désactivés sont dessinés par le thème OS et ignorent le background custom, ce
+	 * qui peut rendre INELIGIBLE et ELIGIBLE_INACTIVE visuellement indiscernables.
+	 */
+	private static String stateLabel(ArtecAspectDefinition.AspectState state) {
+		return switch (state) {
+			case ACTIVE -> "actif — filtrable";
+			case ELIGIBLE_INACTIVE -> "éligible mais non activé (grisé-bleuté)";
+			case INELIGIBLE -> "non éligible sur ce type d'entité (grisé)";
+		};
+	}
+
+	/** @return la teinte bleutée (créée lazy via le registre de couleurs). */
+	private Color eligibleInactiveBg() {
+		if (eligibleInactiveBg == null || eligibleInactiveBg.isDisposed()) {
+			eligibleInactiveBg = ArcConsoleColorRegistry.create(Display.getDefault(),
+					ArcConsoleColorRegistry.ASPECT_ELIGIBLE_INACTIVE_BG);
+		}
+		return eligibleInactiveBg;
+	}
+
 	/** Lot 4G.2 — Texte des aspects actifs sur l'entité courante (distinguabilité), pour le status. */
 	private String activeAspectsText() {
 		if (currentObject instanceof IArchimateConcept concept) {
@@ -963,6 +1031,7 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 
 	/** Applique le filtre saisi sur les lignes de la table. */
 	private void applyFilter(String filter) {
+		updateAspectToggleStates(); // lot « 3 états » : rafraîchit grisé / grisé-bleuté / actif
 		currentFilter = filter == null ? "" : filter;
 		propsViewer.refresh();
 		applyCellColors();
@@ -1195,6 +1264,9 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		}
 		if (consolePalette != null) {
 			consolePalette.dispose();
+		}
+		if (eligibleInactiveBg != null && !eligibleInactiveBg.isDisposed()) {
+			eligibleInactiveBg.dispose();
 		}
 		super.dispose();
 	}

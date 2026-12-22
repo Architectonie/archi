@@ -23,9 +23,9 @@ import org.eclipse.ui.part.ViewPart;
 import jdk.jshell.SnippetEvent;
 
 /**
- * View RCP « JShell Evolv - Artec » — FEAT_30.1, extension de FEAT_30 (JShellView).
+ * View RCP « JShell Evolv - Artec » — FEAT_030.1, extension de FEAT_030 (JShellView).
  *
- * <p>Améliorations par rapport à FEAT_30 :
+ * <p>Améliorations par rapport à FEAT_030 :
  * <ul>
  *   <li><b>Console agrandie</b> : police monospace réglable (A+ / A-), taille initiale 11,</li>
  *   <li><b>Couleurs</b> : prompt, écho, résultats, erreurs, infos (voir {@link EvolvConsoleTheme}),</li>
@@ -70,7 +70,7 @@ public class JShellEvolvView extends ViewPart {
 
         Label title = new Label(parent, SWT.WRAP);
         title.setText(ArtecViewRegistry.tabLabel(ID)
-                + " — #FEAT_30.1 : console colorée, autocomplétion (Ctrl+Espace), historique (Haut/Bas), « var model » pré-chargé");
+                + " — #FEAT_030.1 : console colorée, autocomplétion (Ctrl+Espace), historique (Haut/Bas), « var model » pré-chargé");
         title.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
         // --- Console (agrandie, colorée) ---
@@ -90,7 +90,7 @@ public class JShellEvolvView extends ViewPart {
         input.addListener(SWT.DefaultSelection, e -> evalInput());
         input.addListener(SWT.KeyDown, e -> onInputKeyDown(e));
 
-        // Autocomplétion FEAT_30.1 (SourceCodeAnalysis du JShell embarqué)
+        // Autocomplétion FEAT_030.1 (SourceCodeAnalysis du JShell embarqué)
         char[] autoChars = ".abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_".toCharArray();
         ContentProposalAdapter proposalAdapter = new ContentProposalAdapter(
                 input, new TextContentAdapter(), new EvolvCompletionProvider(engine),
@@ -135,7 +135,7 @@ public class JShellEvolvView extends ViewPart {
         startEngineAndBootstrap();
     }
 
-    /** FEAT_30.1 : démarre le moteur JShell (si la feature est active) puis pré-charge « model ». */
+    /** FEAT_030.1 : démarre le moteur JShell (si la feature est active) puis pré-charge « model ». */
     private void startEngineAndBootstrap() {
         if (!org.artec.archi.model.feature.ArcFeatures.isActive(
                 org.artec.archi.model.feature.ArcFeatureId.FEAT_030_1_JSHELL_EVOLV)) {
@@ -145,7 +145,7 @@ public class JShellEvolvView extends ViewPart {
         }
         theme.append(output, "Démarrage de JShell Evolv - Artec...\n", EvolvConsoleTheme.Kind.INFO);
         Thread t = new Thread(() -> {
-            // FEAT_30.1 : classpath des bundles OSGi pour que les snippets voient ModelBindings et l'API Archi
+            // FEAT_030.1 : classpath des bundles OSGi pour que les snippets voient ModelBindings et l'API Archi
             String cp = SnippetClasspath.forEvolv();
             ui(() -> theme.append(output, "[classpath snippets (" + cp.split(java.io.File.pathSeparator).length + ") :]\n"
                     + cp + "\n", EvolvConsoleTheme.Kind.INFO));
@@ -160,7 +160,7 @@ public class JShellEvolvView extends ViewPart {
                 });
                 return;
             }
-            // Bootstrap FEAT_30.1 : chargement du modèle courant côté moteur (OSGi) + variables
+            // Bootstrap FEAT_030.1 : chargement du modèle courant côté moteur (OSGi) + variables
             // de session modelName / modelSummary, puis exemples d'utilisation.
             String loadOut = engine.loadModel();
             ui(() -> theme.append(output, loadOut, EvolvConsoleTheme.Kind.INFO));
@@ -175,7 +175,7 @@ public class JShellEvolvView extends ViewPart {
                 theme.append(output, EvolvConsoleTheme.PROMPT, EvolvConsoleTheme.Kind.PROMPT);
                 scrollToEnd();
             });
-        }, "jshell-evolv-bootstrap-daemon"); // FEAT_30.1
+        }, "jshell-evolv-bootstrap-daemon"); // FEAT_030.1
         t.setDaemon(true);
         t.start();
     }
@@ -199,7 +199,7 @@ public class JShellEvolvView extends ViewPart {
                 theme.append(output, EvolvConsoleTheme.PROMPT, EvolvConsoleTheme.Kind.PROMPT);
                 scrollToEnd();
             });
-        }, "jshell-evolv-eval-daemon"); // FEAT_30.1
+        }, "jshell-evolv-eval-daemon"); // FEAT_030.1
         eval.setDaemon(true);
         eval.start();
     }
@@ -209,7 +209,7 @@ public class JShellEvolvView extends ViewPart {
         if (!silentEcho) {
             ui(() -> theme.append(output, EvolvConsoleTheme.PROMPT + code + "\n", EvolvConsoleTheme.Kind.ECHO));
         }
-        // FEAT_30.1 : commandes slash gérées par le moteur (JShell.eval les rejetterait)
+        // FEAT_030.1 : commandes slash gérées par le moteur (JShell.eval les rejetterait)
         if (JShellEvolvEngine.isCommand(code)) {
             if (code.trim().equalsIgnoreCase("/clear")) {
                 ui(() -> {

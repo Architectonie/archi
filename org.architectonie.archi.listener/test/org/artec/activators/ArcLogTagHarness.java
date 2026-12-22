@@ -57,6 +57,19 @@ public class ArcLogTagHarness {
         check("Unfeatured : ligne taggée ne passe pas avec UNFEATURED seul", !ArcLogTag.passesFilter("[FEAT_024] hi", false, Set.of(ArcLogTag.UNFEATURED), ""));
         check("Unfeatured : combiné avec une feature", ArcLogTag.passesFilter("hello", false, Set.of(ArcLogTag.UNFEATURED, "FEAT_024"), ""));
 
+        // parseTag — format texte EXISTANT « #FEAT_xxx » (émetteurs actuels, généralisation non invasive)
+        check("parse #FEAT_xxx existant", "FEAT_024".equals(ArcLogTag.parseTag("#FEAT_024 setInput en file")));
+        check("parse #FEAT_xxx avec heure", "FEAT_034".equals(ArcLogTag.parseTag("10:30:46 #FEAT_034 Link to Models")));
+        check("parse #FEAT_xxx double préfixe", "FEAT_024".equals(ArcLogTag.parseTag("#FEAT_024 #FEAT_024: groupe Emit")));
+        check("parse #commentaire -> null (pas FEAT_)", ArcLogTag.parseTag("#commentaire libre") == null);
+        check("filtre sur #FEAT_xxx existant", ArcLogTag.passesFilter("#FEAT_024 Emit clipboard", false, Set.of("FEAT_024"), ""));
+        check("filtre #FEAT_xxx : autre feature exclue", !ArcLogTag.passesFilter("#FEAT_034 Search", false, Set.of("FEAT_024"), ""));
+
+        // parseTag — réserve LOG-R1 : la branche [TAG] est restreinte à FEAT_ (pas de faux positifs)
+        check("parse [INFO] -> null (faux positif éliminé)", ArcLogTag.parseTag("[INFO] demarrage") == null);
+        check("parse [main] INFO -> null", ArcLogTag.parseTag("10:30:46 [main] INFO x") == null);
+        check("parse [FEAT_037] structuré toujours reconnu", "FEAT_037".equals(ArcLogTag.parseTag("[FEAT_037] Ouverture")));
+
         System.out.println("RESULT passed=" + passed + " failed=" + failed);
         if (failed > 0) {
             System.exit(1);

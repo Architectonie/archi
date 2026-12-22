@@ -37,6 +37,18 @@ public final class ArcConsoleColorRegistry {
     // --- lot 4F-A3 : confirmation de saisie @task.Completion reconnue comme pourcentage ---
     public static final int COMPLETION_OK_FG = 0x2E7D32; // vert soutenu (même vert que GREEN_BORDER_FOCUS)
 
+    // --- lot D : console « JShell Evolv. » (dark theme) — centralisées ici (jamais en dur ailleurs).
+    // Teintes reprises à l'identique de l'ancien codage en dur d'EvolvConsoleTheme (non-régression visuelle).
+    public static final int JSHELL_PROMPT_FG = 0x00B4B4; // prompt : cyan soutenu
+    public static final int JSHELL_ECHO_FG   = 0xDCDCDC; // écho de saisie : blanc cassé
+    public static final int JSHELL_RESULT_FG = 0x50C850; // résultat : vert
+    public static final int JSHELL_ERROR_FG  = 0xE64646; // erreur : rouge
+    public static final int JSHELL_INFO_FG   = 0xE6C850; // info : jaune
+    public static final int JSHELL_STDOUT_FG = 0xA0A0A0; // sortie standard : gris clair
+
+    // --- lot « filtre Properties 3 états » : fond bleuté des aspects ÉLIGIBLES mais non activés ---
+    public static final int ASPECT_ELIGIBLE_INACTIVE_BG = 0xDCE6F2; // bleu pâle (grisé-bleuté)
+
     /** Crée une Color SWT depuis une constante hex du registre. */
     public static Color create(Display display, int hex) {
         return new Color(display, (hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF);

@@ -152,7 +152,7 @@
                 <!-- FEAT_RECONCILE : ouvrir la vue JShell embarqué -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="♌JShell - Artec #FEAT_30"
+                      label="♌JShell - Artec #FEAT_030"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showJShell"
                       style="push">
                     <parameter
@@ -160,10 +160,10 @@
                           value="org.architectonie.archi.views.JShellView">
                     </parameter>
                 </command>
-                <!-- FEAT_30.1 : ouvrir la vue JShell (Evolv.), toggle ArcFeatures FEAT_30_1_JSHELL_EVOLV -->
+                <!-- FEAT_030.1 : ouvrir la vue JShell (Evolv.), toggle ArcFeatures FEAT_030_1_JSHELL_EVOLV -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="♋JShell Evolv. - Artec #FEAT_30.1"
+                      label="♋JShell Evolv. - Artec #FEAT_030.1"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showJShellEvolv"
                       style="push">
                     <parameter
@@ -171,15 +171,26 @@
                           value="org.architectonie.archi.views.jshell.evolv.JShellEvolvView">
                     </parameter>
                 </command>
-                <!-- FEAT_31 : ouvrir la vue Python (Jython embarqué), toggle ArcFeatures FEAT_31_PYTHON_SHELL -->
+                <!-- FEAT_031 : ouvrir la vue Python (Jython embarqué), toggle ArcFeatures FEAT_031_PYTHON_SHELL -->
                 <command
                       commandId="org.eclipse.ui.views.showView"
-                      label="⛎Python - Artec #FEAT_31"
+                      label="⛎Python - Artec #FEAT_031"
                       id="org.architectonie.archi.menu.myPreferredViews.managed.showPython"
                       style="push">
                     <parameter
                           name="org.eclipse.ui.views.showView.viewId"
                           value="org.architectonie.archi.views.PythonShellView">
+                    </parameter>
+                </command>
+                <!-- FEAT_037 (lot B2) : ouvrir la vue Managed Views (panneau à cases à cocher des vues managées) -->
+                <command
+                      commandId="org.eclipse.ui.views.showView"
+                      label="📚Managed Views - Artec #FEAT_037"
+                      id="org.architectonie.archi.menu.myPreferredViews.managed.showManagedViews"
+                      style="push">
+                    <parameter
+                          name="org.eclipse.ui.views.showView.viewId"
+                          value="org.architectonie.archi.views.ManagedViewsView">
                     </parameter>
                 </command>
                 <!-- FEAT_032 : ouvrir la vue Artec MCP (état des interactions avec le serveur MCP), toggle ArcFeatures FEAT_032_MCP_ACP -->
@@ -322,7 +333,7 @@
         restorable="true">
     </view>
 
-    <!-- FEAT_30.1 : vue JShell (Evolv.) — extension de FEAT_30 : console agrandie/colorée, autocomplétion, var model pré-chargée -->
+    <!-- FEAT_030.1 : vue JShell (Evolv.) — extension de FEAT_030 : console agrandie/colorée, autocomplétion, var model pré-chargée -->
     <view
         name="♋JShell Evolv. - Artec"
         class="org.architectonie.archi.views.jshell.evolv.JShellEvolvView"
@@ -331,7 +342,7 @@
         restorable="true">
     </view>
 
-    <!-- FEAT_31 : vue Python Shell (Jython embarqué in-process), toggle FEAT_31_PYTHON_SHELL -->
+    <!-- FEAT_031 : vue Python Shell (Jython embarqué in-process), toggle FEAT_031_PYTHON_SHELL -->
     <view
         name="⛎Python - Artec"
         class="org.architectonie.archi.views.PythonShellView"

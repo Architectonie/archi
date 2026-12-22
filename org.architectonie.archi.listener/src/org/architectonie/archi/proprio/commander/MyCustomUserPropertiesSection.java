@@ -45,7 +45,7 @@ import com.archimatetool.model.IProperty;
 
 /**
  * Loaded (integrated) by plugin.
- * FEAT_ANTE_001 - Custom Properties Management - Emit Data
+ * FEAT_024 - Custom Properties Management - Emit Data
  */
 public class MyCustomUserPropertiesSection extends UserPropertiesSection {
 
@@ -105,7 +105,7 @@ public class MyCustomUserPropertiesSection extends UserPropertiesSection {
 	    
 	    // Ajouter une toolbar personnalisée
 	    ToolBarManager toolBarManager = new ToolBarManager(SWT.SMOOTH);
-	    // @Feature(FEAT_ANTE_001 - Be Able to Add a Button on Toolbar for properties)
+	    // @Feature(FEAT_024 - Be Able to Add a Button on Toolbar for properties)
 	    toolBarManager.add(new EmitPropertiesAction());
 	    //toolBarManager.add(new EmitPropertiesAction());
 //	    toolBarManager.add(new Action("Executer", Action.AS_PUSH_BUTTON) {

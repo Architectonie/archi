@@ -3,10 +3,19 @@ package org.architectonie.archi.views;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.archimatetool.model.IApplicationFunction;
+import com.archimatetool.model.IApplicationProcess;
 import com.archimatetool.model.IArchimateConcept;
 import com.archimatetool.model.IArchimateElement;
+import com.archimatetool.model.IBusinessProcess;
+import com.archimatetool.model.IConstraint;
+import com.archimatetool.model.IDriver;
+import com.archimatetool.model.IGrouping;
+import com.archimatetool.model.IImplementationEvent;
+import com.archimatetool.model.IOutcome;
 import com.archimatetool.model.IProfile;
 import com.archimatetool.model.IProperty;
+import com.archimatetool.model.ITechnologyProcess;
 
 /**
  * Définition centralisée des ASPECTS portés par une entité — pendant aspect de
@@ -16,10 +25,13 @@ import com.archimatetool.model.IProperty;
  * à base de toggles dans le filtre de « Properties - Artec ». Chaque aspect déclare :
  * <ul>
  *   <li>un <b>symbole</b> évocateur (affiché sur les toggles et dans les menus) ;</li>
- *   <li>sa <b>clé</b> stable ({@code task}, {@code risk}, {@code obs}, {@code adr}) — alignée
- *       sur le registre de menus {@code ArcAspectMenus} ;</li>
+ *   <li>sa <b>clé</b> stable ({@code task}, {@code risk}, {@code obs}, {@code adr},
+ *       {@code cmd}, {@code path}, {@code repres}, {@code projection}) — alignée sur le
+ *       registre de menus {@code ArcAspectMenus} ;</li>
  *   <li>ses <b>profils</b> Archi et ses <b>préfixes de properties</b> — utilisés pour la
- *       détection d'aspect actif et le filtrage des properties par aspect.</li>
+ *       détection d'aspect actif et le filtrage des properties par aspect ;</li>
+ *   <li>sa <b>feature de référence</b> ({@link #featureRef()}) — affichée dans le tooltip
+ *       du toggle (traçabilité features).</li>
  * </ul>
  *
  * <p><b>Détection de VUE</b> (pour le filtre Properties - Artec) : un aspect est dit actif sur
@@ -30,16 +42,25 @@ import com.archimatetool.model.IProperty;
  *
  * <p>La désactivation d'un aspect est HORS du premier incrément (arbitrage utilisateur) :
  * les toggles sont un filtre de vue, ils ne modifient pas le modèle.
+ *
+ * <p><b>Lot « aspects généralisés » (2026-12-22)</b> : {@link #CMD} (Commandable),
+ * {@link #PATH} (Pathable), {@link #REPRES} (Representable) et {@link #PROJ} (Projectionable)
+ * standardisés comme les 4 premiers — arbitrages utilisateur du 2026-12-22 (symboles
+ * ⌘ ➔ ▣ ⧉ validés ; Commandable limité aux Process ; Projectionable limité aux Grouping ;
+ * activation réelle prime sur l'éligibilité — R1 ; FEAT_039 proposée au backlog pour
+ * Representable).
  */
 public enum ArtecAspectDefinition {
 
     TASK("✓", "task", "Task", "Activité — Task, TaskEvent, Journey",
             List.of("arc.ArcTask", "arc.ArcTaskEvent", "arc.ArcJourney"),
-            List.of("@task.", "task.")),
+            List.of("@task.", "task."),
+            "#FEAT_0016"),
 
     RISK("⚠", "risk", "Risk", "Risque — aspect Riskable",
             List.of("arc.ArcRisk"),
-            List.of("@risk.", "risk.", "@aspect.riskable")),
+            List.of("@risk.", "risk.", "@aspect.riskable"),
+            "#FEAT_0016"),
 
     OBS("◉", "obs", "Observable", "Observabilité — ressource observée",
             List.of(), // pas de profil dédié identifié : détection par properties
@@ -47,15 +68,56 @@ public enum ArtecAspectDefinition {
             // canonique legacy "Obs.*" (constantes IArcResourceSimplObservable : Obs.update,
             // Obs.status, Obs.pressure.delay). Le préfixe "@obs" SANS point est retiré :
             // il matchait trop largement (@observer, @obs2... — faux positifs latents).
-            List.of("@obs.", "Obs.")),
+            List.of("@obs.", "Obs."),
+            "#FEAT_0016"),
 
     ADR("⇄", "adr", "ADR", "Architecture Decision Record",
             List.of("arc.ArcADR"),
-            List.of("@adr.", "adr.", "@aspect.adr"));
+            List.of("@adr.", "adr.", "@aspect.adr"),
+            "#FEAT_0016"),
 
-    /** Lot 4G — feature du « sélecteur d'aspects » dans Properties - Artec, référencée dans les
-     *  tooltips. Rattachée à l'aspectualisation transverse (validé utilisateur). Centralisée ici
-     *  pour aligner features et docs. */
+    // ===== Lot « aspects généralisés » (2026-12-22) =====
+
+    /** Aspect <b>Commandable</b> — {@code IArcCommandAble} (listener {@code aspects/commandable} :
+     *  {@code @cmd}, {@code @cmd.Main}, {@code @cmd.Main.Details}).
+     *  Éligibilité validée utilisateur : UNIQUEMENT les Process (Business / Application /
+     *  Technology = « Implementation »), avec activation prime (R1). */
+    CMD("⌘", "cmd", "Commandable", "Commandes — processus porteur de commandes (@cmd, @cmd.Main)",
+            List.of(), // pas de profil dédié : détection par properties
+            List.of("@cmd.", "@cmd"),
+            "#FEAT_0020"),
+
+    /** Aspect <b>Pathable</b> — {@code IArcPathAble} (listener {@code aspects/pathable} :
+     *  {@code @path}, défaut {@code ${name}}). Éligible sur tout concept. */
+    PATH("➔", "path", "Pathable", "Chemin — entité porteuse de chemin (@path)",
+            List.of(),
+            List.of("@path.", "@path"),
+            "#FEAT_0023"),
+
+    /** Aspect <b>Representable</b> — {@code IArcRepresentAble} (listener
+     *  {@code aspects/representable} : {@code @repres}, {@code @repres.Repro} dont le défaut est
+     *  {@code md,jira,openoffice,json}). Feature dédiée <b>FEAT_039 proposée au backlog</b> ;
+     *  tooltip sur FEAT_0016 en attendant (arbitrage utilisateur 2026-12-22). */
+    REPRES("▣", "repres", "Representable",
+            "Représentations — rendus multiples (@repres.Repro : md, jira, openoffice, json)",
+            List.of(),
+            List.of("@repres.", "@repres"),
+            "#FEAT_0016"),
+
+    /** Aspect <b>Projectionable</b> — {@code IArcProjectionAble} (artec-archi
+     *  {@code aspects/base/projectionable} : {@code @archi.create.view.*} — name/filter/width/
+     *  height/x/y/folder.path, vues indicées {@code <n>} — et {@code @archi.grouping.ref}).
+     *  Éligibilité validée utilisateur : restreinte aux <b>Grouping</b> (containers projectors),
+     *  avec activation prime (R1). */
+    PROJ("⧉", "projection", "Projectionable",
+            "Projection — vues projetées / reflets (@archi.create.view.*)",
+            List.of(),
+            List.of("@archi.create.view.", "@archi.grouping.ref"),
+            "#FEAT_0024_1_1");
+
+    /** Lot 4G — feature CHAPEAU du « sélecteur d'aspects » dans Properties - Artec (label du
+     *  panel). Chaque aspect porte SA PROPRE feature de référence ({@link #featureRef()})
+     *  affichée dans son tooltip. */
     public static final String ASPECT_FILTER_FEATURE = "#FEAT_0016";
 
     private final String symbol;
@@ -64,15 +126,17 @@ public enum ArtecAspectDefinition {
     private final String signification;
     private final List<String> profileNames;
     private final List<String> propertyPrefixes;
+    private final String featureRef;
 
     ArtecAspectDefinition(String symbol, String aspectKey, String label, String signification,
-            List<String> profileNames, List<String> propertyPrefixes) {
+            List<String> profileNames, List<String> propertyPrefixes, String featureRef) {
         this.symbol = symbol;
         this.aspectKey = aspectKey;
         this.label = label;
         this.signification = signification;
         this.profileNames = profileNames;
         this.propertyPrefixes = propertyPrefixes;
+        this.featureRef = featureRef;
     }
 
     public String getSymbol() {
@@ -91,6 +155,12 @@ public enum ArtecAspectDefinition {
         return signification;
     }
 
+    /** @return la feature de référence de CET aspect (tooltip du toggle) — ex. {@code #FEAT_0020}
+     *  pour Commandable. Source unique de traçabilité features par aspect. */
+    public String featureRef() {
+        return featureRef;
+    }
+
     /** Label court pour un toggle : symbole + nom (ex. "✓ Task"). */
     public String toggleLabel() {
         return symbol + " " + label;
@@ -98,25 +168,34 @@ public enum ArtecAspectDefinition {
 
     /**
      * Lot 4G — tooltip élégant du filtre : expose le concept « aspect », sa signification et la
-     * feature de référence. Format :
+     * feature de référence PROPRE à l'aspect. Format :
      * « Aspect « X » <symbole> — <signification> » puis « Filtre les properties de cet aspect —
-     * <feature> ».
+     * <featureRef> ».
      */
     public String tooltipText() {
         return "Aspect « " + label + " » " + symbol + " — " + signification
-                + "\nFiltre les properties de cet aspect — " + ASPECT_FILTER_FEATURE;
+                + "\nFiltre les properties de cet aspect — " + featureRef;
     }
 
     /**
      * @return true si la clé de property appartient à cet aspect (préfixe ou marqueur exact).
      *         Pur et headless : cœur du filtrage par aspect.
+     *         <p>Revue « 3 états » (mineure) : une entrée de {@link #propertyPrefixes}
+     *         <b>terminée par {@code .}</b> est un PRÉFIXE ({@code startsWith}) ; une entrée
+     *         <b>sans point final</b> est un MARQUEUR EXACT ({@code equals}) — évite les faux
+     *         positifs du type {@code @aspect.riskableX} matché par {@code @aspect.riskable}
+     *         (même correction que celle déjà documentée pour {@code @obs}).
      */
     public boolean ownsProperty(String propertyKey) {
         if (propertyKey == null) {
             return false;
         }
         for (String prefix : propertyPrefixes) {
-            if (propertyKey.startsWith(prefix) || propertyKey.equals(prefix)) {
+            if (prefix.endsWith(".")) {
+                if (propertyKey.startsWith(prefix)) {
+                    return true;
+                }
+            } else if (propertyKey.equals(prefix)) {
                 return true;
             }
         }
@@ -170,5 +249,77 @@ public enum ArtecAspectDefinition {
             }
         }
         return null;
+    }
+
+    // ===== Lot « filtre Properties 3 états » — éligibilité vs activation =====
+
+    /** État d'un aspect pour une entité donnée (filtre Properties - Artec, 3 états visuels). */
+    public enum AspectState {
+        /** L'aspect ne peut PAS concerner cette entité (type non éligible) → toggle grisé. */
+        INELIGIBLE,
+        /** L'aspect pourrait concerner l'entité mais n'y est pas activé → toggle grisé-bleuté. */
+        ELIGIBLE_INACTIVE,
+        /** L'aspect est porté par l'entité (profil ou property) → checkbox active, filtrable. */
+        ACTIVE
+    }
+
+    /**
+     * Lot « 3 états » — @return true si cet aspect PEUT concerner ce type d'entité (éligibilité
+     * métier, distincte de l'activation). Règles validées utilisateur :
+     * <ul>
+     *   <li>ADR → Outcome / Driver ;</li>
+     *   <li>Risk → Constraint ;</li>
+     *   <li>Task → ImplementationEvent / ApplicationFunction (couvre « Feature », spécialisation
+     *       arc.ArcFeature d'ApplicationFunction) ;</li>
+     *   <li>Observable, Pathable, Representable → potentiellement tout <b>concept</b>
+     *       (éléments ET relations) ;</li>
+     *   <li><b>Commandable → UNIQUEMENT les Process</b> (BusinessProcess / ApplicationProcess /
+     *       TechnologyProcess = « Implementation ») — arbitrage utilisateur 2026-12-22 ;</li>
+     *   <li><b>Projectionable → UNIQUEMENT les Grouping</b> (containers projectors) — arbitrage
+     *       utilisateur 2026-12-22.</li>
+     * </ul>
+     * <p>Revue « 3 états » R1 : l'activation réelle prime sur l'éligibilité (voir
+     * {@link #stateOn}) — un type non éligible mais porteur de properties de l'aspect reste
+     * ACTIVE et filtrable.
+     */
+    public boolean isEligibleOn(IArchimateConcept concept) {
+        if (concept == null) {
+            return false;
+        }
+        // Aspects « potentiellement tout concept » (éléments ET relations).
+        if (this == OBS || this == PATH || this == REPRES) {
+            return true;
+        }
+        if (!(concept instanceof IArchimateElement el)) {
+            return false;
+        }
+        return switch (this) {
+            case ADR -> el instanceof IOutcome || el instanceof IDriver;
+            case RISK -> el instanceof IConstraint;
+            case TASK -> el instanceof IImplementationEvent || el instanceof IApplicationFunction;
+            case CMD -> el instanceof IBusinessProcess || el instanceof IApplicationProcess
+                    || el instanceof ITechnologyProcess;
+            case PROJ -> el instanceof IGrouping;
+            default -> true; // OBS/PATH/REPRES : déjà retournés ci-dessus (garde-fou)
+        };
+    }
+
+    /**
+     * Lot « 3 états » — @return l'état de cet aspect pour l'entité : INELIGIBLE (type non éligible),
+     * ELIGIBLE_INACTIVE (éligible mais non activé) ou ACTIVE (profil posé ou property de l'aspect).
+     * <p>Revue « 3 états » R1 : l'<b>activation réelle prime sur l'éligibilité de type</b> — un
+     * aspect effectivement porté (profil ou property) reste ACTIVE et donc filtrable même sur un
+     * type non éligible (ex. relation portant {@code Obs.status}, élément non-Constraint portant
+     * {@code @risk.*}, non-process portant {@code @cmd.*}, non-Grouping portant
+     * {@code @archi.create.view.*}).
+     */
+    public AspectState stateOn(IArchimateConcept concept) {
+        if (concept == null) {
+            return AspectState.INELIGIBLE;
+        }
+        if (isActiveOn(concept)) {
+            return AspectState.ACTIVE;
+        }
+        return isEligibleOn(concept) ? AspectState.ELIGIBLE_INACTIVE : AspectState.INELIGIBLE;
     }
 }

@@ -537,7 +537,18 @@ public class ArchiEntityManager {
 		}
 
 		String unique_id_of_your_journey = ArcJourney.give_ActualNameOfJourney();
-		
+
+		// L1 (R2) : dédup ROBUSTE aux legacy non normalisés. Depuis E4, new ArcJourney(el)
+		// ne renomme plus automatiquement : une Journey existante dont le nom n'est pas au
+		// pattern normalisé n'était plus trouvée par la recherche par nom exact → DOUBLON de
+		// Journey quotidienne. On recherche d'abord une Journey du jour existante (profil
+		// arc.ArcJourney + date du jour, nom normalisé, ou legacy non daté profilé).
+		IArchimateElement existingJourney = ArcControllerOfJourney.findExistingJourneyOfDay(model);
+		if (existingJourney != null) {
+			// Réouverture : wrap SANS effet de bord, AUCUNE mutation du legacy.
+			return new ArcJourney(existingJourney);
+		}
+
 		ArcJourney journey = (ArcJourney) ArcControllerOfJourney.search_find_or_createArcon_Cmd(model, unique_id_of_your_journey);
 
 		return journey;

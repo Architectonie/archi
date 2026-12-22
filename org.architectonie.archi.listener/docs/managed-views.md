@@ -16,13 +16,14 @@ L'ancienne icône « tête de tigre » a été retirée des vues managées. Le f
 |---|---:|---|---|---|---|
 | `PROPERTIES` | ♏ | Scorpion | `♏Properties - Artec` | `♏Properties - Artec #FEAT_024` | `org.architectonie.archi.views.ArcPropertiesView` |
 | `MCP` | ♈ | Bélier | `♈MCP - Artec` | `♈MCP - Artec #FEAT_032` | `org.architectonie.archi.views.ArtecMcpView` |
-| `JSHELL` | ♌ | Lion | `♌JShell - Artec` | `♌JShell - Artec #FEAT_30` | `org.architectonie.archi.views.JShellView` |
-| `JSHELL_EVOLV` | ♋ | Cancer | `♋JShell Evolv. - Artec` | `♋JShell Evolv. - Artec #FEAT_30.1` | `org.architectonie.archi.views.jshell.evolv.JShellEvolvView` |
-| `PYTHON` | ⛎ | Serpentaire | `⛎Python - Artec` | `⛎Python - Artec #FEAT_31` | `org.architectonie.archi.views.PythonShellView` |
+| `JSHELL` | ♌ | Lion | `♌JShell - Artec` | `♌JShell - Artec #FEAT_030` | `org.architectonie.archi.views.JShellView` |
+| `JSHELL_EVOLV` | ♋ | Cancer | `♋JShell Evolv. - Artec` | `♋JShell Evolv. - Artec #FEAT_030.1` | `org.architectonie.archi.views.jshell.evolv.JShellEvolvView` |
+| `PYTHON` | ⛎ | Serpentaire | `⛎Python - Artec` | `⛎Python - Artec #FEAT_031` | `org.architectonie.archi.views.PythonShellView` |
 | `PALETTE` | ♑ | Capricorne | `♑Palette - Artec` | `♑Palette - Artec #FEAT_015` | `org.artec.view.ArcPaletteView` |
 | `SEARCH` | ♐ | Sagittaire | `♐Search - Artec` | `♐Search - Artec #FEAT_034` | `org.architectonie.archi.views.SearchArtecView` |
 | `LOGGER` | 🪵 | Bois / bûche — log, dominance marron | `🪵Logger - Artec` | `🪵Logger - Artec #FEAT_035` | `org.architectonie.archi.views.SimpleListenerView` |
 | `TERMINAL` | ⬛ | Écran noir — console, dominance noire | `⬛Terminal - Artec` | `⬛Terminal - Artec #FEAT_036` | `org.architectonie.archi.views.CustomTerminalView` |
+| `MANAGED_VIEWS` | 📚 | Livres — registre/panneau des vues managées | `📚Managed Views - Artec` | `📚Managed Views - Artec #FEAT_037` | `org.architectonie.archi.views.ManagedViewsView` |
 
 Les IDs de vues sont stables : les renommages ne changent ni les perspectives, ni les appels `showView`, ni les paramètres de commandes existants.
 

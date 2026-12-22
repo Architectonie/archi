@@ -117,11 +117,14 @@ public class ArcPluginLogger {
      */
     public static void logToView(String tag, String msg) {
         String line = ArcLogTag.format(tag, msg);
-        addEarlyLine(line); // historisé même si Logger - Artec n'est pas encore ouvert
         java.util.function.Consumer<String> sink = viewSink;
         if (sink != null) {
+            // Vue ouverte : on alimente le sink SANS historiser — sinon earlyLines, drainé une seule
+            // fois à l'ouverture, croîtrait sans borne (fuite mémoire, réserve revue groupée LOG-C1).
             sink.accept(line);
         } else {
+            // Vue pas encore ouverte : historiser pour rejouer à l'ouverture (borné par le drain).
+            addEarlyLine(line);
             Text w = textWidget;
             if (w != null && !w.isDisposed()) {
                 org.eclipse.swt.widgets.Display.getDefault().asyncExec(() -> {
