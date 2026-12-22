@@ -21,7 +21,7 @@ import org.artec.doma.arcon.ObservationEvent;
 import org.artec.doma.arcon.aspects.base.observable.abs.IArcResourceSimplObservable;
 import org.artec.doma.arcon.aspects.commandable.ArcEnrichedPropertiesMap;
 import org.artec.doma.arcon.aspects.commandable.ArcEnrichedProperty;
-import org.artec.doma.arcon.aspects.commandable.ArcPropertyResolverForArchi;
+import org.artec.doma.arcon.aspects.base.commandable.ArcPropertyResolverForArchi;
 import org.artec.doma.arcon.base.ArcLightArcOnArchiElement;
 import org.artec.scrap.adapter.DatatrackerAdapter;
 import org.artec.scrap.engine.JsonPipeline;

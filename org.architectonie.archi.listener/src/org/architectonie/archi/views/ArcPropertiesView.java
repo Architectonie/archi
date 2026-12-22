@@ -24,7 +24,6 @@ import org.eclipse.jface.viewers.ViewerFilter;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.layout.RowLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
@@ -121,32 +120,46 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 				"Filtrer les propriétés : termes séparés par espaces (AND) — ↑/↓ = historique — Entrée = filtrer — #FEAT_024");
 		filterBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 
-		// Lot 4G.2 : barre de toggles d'aspect — FILTRE DE VUE (ne modifie pas le modèle).
-		// Mono-sélection + "Tous". Les aspects actifs sur l'entité sont indiqués dans le status.
-		Composite aspectBar = new Composite(parent, SWT.NONE);
-		aspectBar.setLayout(new RowLayout(SWT.HORIZONTAL));
-		aspectBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-		allAspectButton = new Button(aspectBar, SWT.TOGGLE);
+		// Ligne : panel d'aspects vertical à GAUCHE, table des propriétés au CENTRE, toolbox
+		// VERTICALE à DROITE (fidèle à la Properties d'origine : petits icônes + toutes les
+		// fonctions, SAUF la sélection de clé dans une liste déroulante dans la table — la
+		// colonne Name reste en lecture seule).
+		// Lot « layout aspects » (2026-12-22, demande utilisateur) : le filtre d'aspects n'est
+		// plus une barre horizontale au-dessus de la table (layout inadapté avec 9 toggles),
+		// mais une COLONNE verticale alignée à gauche de la table.
+		Composite tableRow = new Composite(parent, SWT.NONE);
+		tableRow.setLayout(new GridLayout(3, false));
+		tableRow.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+
+		// _____ Panel d'aspects vertical à GAUCHE de la table _____
+		// FILTRE DE VUE (ne modifie pas le modèle). Mono-sélection + "Tous". Les aspects actifs
+		// sur l'entité sont indiqués dans le status. Toggles ALIGNÉS : colonne unique de même
+		// largeur (GridData FILL horizontal), texte aligné à gauche (SWT.LEFT).
+		Composite aspectPanel = new Composite(tableRow, SWT.NONE);
+		aspectPanel.setLayout(new GridLayout(1, false));
+		aspectPanel.setLayoutData(new GridData(SWT.FILL, SWT.FILL, false, true));
+
+		Label aspectHeader = new Label(aspectPanel, SWT.NONE);
+		aspectHeader.setText("Aspects");
+		aspectHeader.setToolTipText("Filtre par aspect — " + ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
+		aspectHeader.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+		allAspectButton = new Button(aspectPanel, SWT.TOGGLE | SWT.LEFT);
 		allAspectButton.setText("Tous");
 		allAspectButton.setToolTipText("Tous les aspects — aucun filtre\n"
 				+ "Affiche toutes les properties, sans filtrage par aspect — "
 				+ ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
 		allAspectButton.setSelection(true);
+		allAspectButton.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		allAspectButton.addListener(SWT.Selection, e -> applyAspectFilter(null));
 		for (ArtecAspectDefinition aspect : ArtecAspectDefinition.values()) {
-			Button b = new Button(aspectBar, SWT.TOGGLE);
+			Button b = new Button(aspectPanel, SWT.TOGGLE | SWT.LEFT);
 			b.setText(aspect.toggleLabel());
 			b.setToolTipText(aspect.tooltipText());
+			b.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 			b.addListener(SWT.Selection, ev -> applyAspectFilter(aspect));
 			aspectToggleButtons.put(aspect, b);
 		}
-
-		// Ligne : table des propriétés à GAUCHE, toolbox VERTICALE à DROITE (fidèle à la
-		// Properties d'origine : petits icônes + toutes les fonctions, SAUF la sélection de
-		// clé dans une liste déroulante dans la table — la colonne Name reste en lecture seule).
-		Composite tableRow = new Composite(parent, SWT.NONE);
-		tableRow.setLayout(new GridLayout(2, false));
-		tableRow.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
 		// Table des propriétés (Name / Value)
 		propsViewer = new TableViewer(tableRow, SWT.BORDER | SWT.FULL_SELECTION | SWT.SINGLE | SWT.V_SCROLL);
@@ -983,6 +996,9 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		// Si le filtre courant porte sur un aspect qui n'est plus ACTIVE, revenir à « Tous ».
 		if (currentAspectFilter != null
 				&& currentAspectFilter.stateOn(concept) != ArtecAspectDefinition.AspectState.ACTIVE) {
+			// Revue rev-aspects4 R5 : le reset était SILENCIEUX — on le trace désormais.
+			ArcPluginLogger.logToView("#FEAT_024 filtre d'aspect réinitialisé (« Tous ») : l'aspect "
+					+ currentAspectFilter.toggleLabel() + " n'est plus ACTIVE sur l'entité courante");
 			currentAspectFilter = null;
 			refreshAspectToggleVisual();
 		}

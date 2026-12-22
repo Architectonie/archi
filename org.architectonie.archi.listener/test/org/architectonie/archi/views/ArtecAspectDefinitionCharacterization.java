@@ -26,6 +26,7 @@ public final class ArtecAspectDefinitionCharacterization {
         run("Appartenance des properties (filtrage)", ArtecAspectDefinitionCharacterization::ownsProperty);
         run("Détection d'aspect actif", ArtecAspectDefinitionCharacterization::detection);
         run("Éligibilité et état 3 états (revue R1)", ArtecAspectDefinitionCharacterization::states);
+        run("Aspects généralisés CMD/PATH/REPRES/PROJ (2026-12-22)", ArtecAspectDefinitionCharacterization::generalized);
         run("fromKey", ArtecAspectDefinitionCharacterization::fromKey);
 
         if (failures != 0) {
@@ -41,7 +42,26 @@ public final class ArtecAspectDefinitionCharacterization {
         checkEquals("⇄ ADR", ArtecAspectDefinition.ADR.toggleLabel(), "toggle ADR");
         checkEquals("task", ArtecAspectDefinition.TASK.getAspectKey(), "clé task");
         checkEquals("risk", ArtecAspectDefinition.RISK.getAspectKey(), "clé risk");
-        checkEquals(4, ArtecAspectDefinition.values().length, "4 aspects déclarés");
+        checkEquals(8, ArtecAspectDefinition.values().length, "8 aspects déclarés (4 + 4 généralisés)");
+        // Lot « aspects généralisés » (2026-12-22) — symboles validés utilisateur : ⌘ ➔ ▣ ⧉.
+        checkEquals("⌘ Commandable", ArtecAspectDefinition.CMD.toggleLabel(), "toggle Commandable");
+        checkEquals("➔ Pathable", ArtecAspectDefinition.PATH.toggleLabel(), "toggle Pathable");
+        checkEquals("▣ Representable", ArtecAspectDefinition.REPRES.toggleLabel(), "toggle Representable");
+        checkEquals("⧉ Projectionable", ArtecAspectDefinition.PROJ.toggleLabel(), "toggle Projectionable");
+        checkEquals("cmd", ArtecAspectDefinition.CMD.getAspectKey(), "clé cmd");
+        checkEquals("path", ArtecAspectDefinition.PATH.getAspectKey(), "clé path");
+        checkEquals("repres", ArtecAspectDefinition.REPRES.getAspectKey(), "clé repres");
+        checkEquals("projection", ArtecAspectDefinition.PROJ.getAspectKey(), "clé projection");
+        // Feature de référence PROPRE à chaque aspect (tooltip).
+        checkEquals("#FEAT_0020", ArtecAspectDefinition.CMD.featureRef(), "featureRef Commandable");
+        checkEquals("#FEAT_0023", ArtecAspectDefinition.PATH.featureRef(), "featureRef Pathable");
+        checkEquals("#FEAT_0016", ArtecAspectDefinition.REPRES.featureRef(),
+                "featureRef Representable (FEAT_0016 en attendant FEAT_039 — backlog)");
+        checkEquals("#FEAT_0024_1_1", ArtecAspectDefinition.PROJ.featureRef(), "featureRef Projectionable");
+        check(ArtecAspectDefinition.CMD.tooltipText().contains("#FEAT_0020"),
+                "tooltip Commandable référence sa propre feature #FEAT_0020");
+        check(ArtecAspectDefinition.PROJ.tooltipText().contains("#FEAT_0024_1_1"),
+                "tooltip Projectionable référence #FEAT_0024_1_1");
     }
 
     private static void ownsProperty() {
@@ -75,6 +95,40 @@ public final class ArtecAspectDefinitionCharacterization {
         check(!ArtecAspectDefinition.ADR.ownsProperty("@aspect.adrX"),
                 "@aspect.adrX ↛ adr (marqueur exact)");
         check(ArtecAspectDefinition.RISK.ownsProperty("risk.Level"), "risk.Level (sans @) → risk");
+        // Lot « aspects généralisés » (2026-12-22) — marqueurs extraits des interfaces métier.
+        // CMD (IArcCommandAble : @cmd, @cmd.Main, @cmd.Main.Details)
+        check(ArtecAspectDefinition.CMD.ownsProperty("@cmd.Main"), "@cmd.Main → cmd");
+        check(ArtecAspectDefinition.CMD.ownsProperty("@cmd.Main.Details"), "@cmd.Main.Details → cmd");
+        check(ArtecAspectDefinition.CMD.ownsProperty("@cmd"), "marqueur exact @cmd → cmd");
+        check(!ArtecAspectDefinition.CMD.ownsProperty("@cmdX"), "@cmdX ↛ cmd (marqueur exact)");
+        check(!ArtecAspectDefinition.CMD.ownsProperty("@task.Label"), "@task.Label ↛ cmd");
+        // PATH (IArcPathAble : @path)
+        check(ArtecAspectDefinition.PATH.ownsProperty("@path"), "marqueur exact @path → path");
+        check(ArtecAspectDefinition.PATH.ownsProperty("@path.x"), "@path.x → path");
+        check(!ArtecAspectDefinition.PATH.ownsProperty("@pathX"), "@pathX ↛ path");
+        // REPRES (IArcRepresentAble : @repres, @repres.Repro)
+        check(ArtecAspectDefinition.REPRES.ownsProperty("@repres.Repro"), "@repres.Repro → repres");
+        check(ArtecAspectDefinition.REPRES.ownsProperty("@repres"), "marqueur exact @repres → repres");
+        check(!ArtecAspectDefinition.REPRES.ownsProperty("@represX"), "@represX ↛ repres");
+        // PROJ (IArcProjectionAble : @archi.create.view.*, @archi.grouping.ref)
+        check(ArtecAspectDefinition.PROJ.ownsProperty("@archi.create.view.name"),
+                "@archi.create.view.name → projection");
+        check(ArtecAspectDefinition.PROJ.ownsProperty("@archi.create.view.1.name"),
+                "@archi.create.view.1.name (vue indicée) → projection");
+        check(ArtecAspectDefinition.PROJ.ownsProperty("@archi.create.view.2.filter"),
+                "@archi.create.view.2.filter → projection");
+        check(ArtecAspectDefinition.PROJ.ownsProperty("@archi.create.view.folder.path"),
+                "@archi.create.view.folder.path → projection");
+        check(ArtecAspectDefinition.PROJ.ownsProperty("@archi.grouping.ref"), "@archi.grouping.ref → projection");
+        check(!ArtecAspectDefinition.PROJ.ownsProperty("@archi.create.viewX"),
+                "@archi.create.viewX ↛ projection");
+        check(!ArtecAspectDefinition.PROJ.ownsProperty("@archi.grouping.refX"),
+                "@archi.grouping.refX ↛ projection (marqueur exact)");
+        // Revue rev-aspects4 R1/R6 : marqueur de CONFÉRATION de l'aspect Projectionable.
+        check(ArtecAspectDefinition.PROJ.ownsProperty("@aspect.projectionable"),
+                "marqueur exact @aspect.projectionable → projection");
+        check(!ArtecAspectDefinition.PROJ.ownsProperty("@aspect.projectionableX"),
+                "@aspect.projectionableX ↛ projection (marqueur exact)");
         // commun
         check(!ArtecAspectDefinition.TASK.ownsProperty(null), "clé null → false");
         check(!ArtecAspectDefinition.TASK.ownsProperty(""), "clé vide → false");
@@ -195,6 +249,117 @@ public final class ArtecAspectDefinitionCharacterization {
         check(ArtecAspectDefinition.TASK.stateOn(null) == ArtecAspectDefinition.AspectState.INELIGIBLE,
                 "concept null → INELIGIBLE");
         check(!ArtecAspectDefinition.OBS.isEligibleOn(null), "isEligibleOn(null) → false");
+    }
+
+    /**
+     * Lot « aspects généralisés » (2026-12-22) — éligibilités arbitrées utilisateur :
+     * Commandable = UNIQUEMENT les Process (Business/Application/Technology) · Projectionable =
+     * UNIQUEMENT les Grouping · Pathable/Representable = tout concept · activation prime (R1).
+     */
+    private static void generalized() {
+        // CMD — les 3 Process sont éligibles.
+        IArchimateElement businessProcess = IArchimateFactory.eINSTANCE.createBusinessProcess();
+        check(ArtecAspectDefinition.CMD.stateOn(businessProcess) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "BusinessProcess nu : CMD éligible-inactif");
+        IArchimateElement applicationProcess = IArchimateFactory.eINSTANCE.createApplicationProcess();
+        check(ArtecAspectDefinition.CMD.stateOn(applicationProcess) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "ApplicationProcess nu : CMD éligible-inactif");
+        IArchimateElement technologyProcess = IArchimateFactory.eINSTANCE.createTechnologyProcess();
+        check(ArtecAspectDefinition.CMD.stateOn(technologyProcess) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "TechnologyProcess (« Implementation ») nu : CMD éligible-inactif");
+
+        // CMD — un non-process est INELIGIBLE…
+        IArchimateElement event = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        check(ArtecAspectDefinition.CMD.stateOn(event) == ArtecAspectDefinition.AspectState.INELIGIBLE,
+                "ImplementationEvent nu : CMD inéligible (hors Process)");
+        // … MAIS l'activation prime (R1) : un non-process porteur de @cmd.* reste ACTIVE.
+        IArchimateElement cmdEvent = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        addProp(cmdEvent, "@cmd.Main", "echo ${name}");
+        check(ArtecAspectDefinition.CMD.stateOn(cmdEvent) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R1 : ImplementationEvent portant @cmd.Main → CMD ACTIVE (activation prime)");
+        check(ArtecAspectDefinition.CMD.isActiveOn(cmdEvent), "R1 : CMD détecté actif via @cmd.Main");
+
+        // PATH / REPRES — potentiellement tout concept (éléments ET relations).
+        check(ArtecAspectDefinition.PATH.stateOn(event) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "ImplementationEvent nu : PATH éligible-inactif");
+        check(ArtecAspectDefinition.REPRES.stateOn(event) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "ImplementationEvent nu : REPRES éligible-inactif");
+        IArchimateConcept bareRelation = IArchimateFactory.eINSTANCE.createAssociationRelationship();
+        check(ArtecAspectDefinition.PATH.stateOn(bareRelation) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "relation nue : PATH éligible-inactif (tout concept)");
+        check(ArtecAspectDefinition.REPRES.stateOn(bareRelation) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "relation nue : REPRES éligible-inactif (tout concept)");
+        check(ArtecAspectDefinition.CMD.stateOn(bareRelation) == ArtecAspectDefinition.AspectState.INELIGIBLE,
+                "relation nue : CMD inéligible (pas un Process)");
+        check(ArtecAspectDefinition.PROJ.stateOn(bareRelation) == ArtecAspectDefinition.AspectState.INELIGIBLE,
+                "relation nue : PROJ inéligible (pas un Grouping)");
+
+        // PROJ — restreint aux Grouping…
+        IArchimateElement grouping = IArchimateFactory.eINSTANCE.createGrouping();
+        check(ArtecAspectDefinition.PROJ.stateOn(grouping) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "Grouping nu : PROJ éligible-inactif");
+        check(ArtecAspectDefinition.PROJ.stateOn(event) == ArtecAspectDefinition.AspectState.INELIGIBLE,
+                "ImplementationEvent nu : PROJ inéligible (hors Grouping)");
+        // … MAIS l'activation prime (R1) : un non-Grouping porteur de @archi.create.view.* reste ACTIVE.
+        IArchimateElement projEvent = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        addProp(projEvent, "@archi.create.view.name", "Vue projetée");
+        check(ArtecAspectDefinition.PROJ.stateOn(projEvent) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R1 : ImplementationEvent portant @archi.create.view.name → PROJ ACTIVE (activation prime)");
+
+        // Process porteur de @cmd.* → ACTIVE (éligible ET activé).
+        IArchimateElement cmdProcess = IArchimateFactory.eINSTANCE.createBusinessProcess();
+        addProp(cmdProcess, "@cmd.Main", "run ${name}");
+        check(ArtecAspectDefinition.CMD.stateOn(cmdProcess) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "BusinessProcess porteur de @cmd.Main → CMD ACTIVE");
+
+        // fromKey des nouvelles clés stables.
+        check(ArtecAspectDefinition.fromKey("cmd") == ArtecAspectDefinition.CMD, "fromKey cmd");
+        check(ArtecAspectDefinition.fromKey("path") == ArtecAspectDefinition.PATH, "fromKey path");
+        check(ArtecAspectDefinition.fromKey("repres") == ArtecAspectDefinition.REPRES, "fromKey repres");
+        check(ArtecAspectDefinition.fromKey("projection") == ArtecAspectDefinition.PROJ, "fromKey projection");
+
+        // Revue rev-aspects4 R1/R6 — PROJ via profil et marqueur de CONFÉRATION
+        // (IArcProjectionAble : conferProjectionAspect pose profil + @aspect.projectionable).
+        IArchimateElement groupedProfiled = IArchimateFactory.eINSTANCE.createGrouping();
+        addProfile(groupedProfiled, "arc.ArcContainerProjector");
+        check(ArtecAspectDefinition.PROJ.stateOn(groupedProfiled) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R1 revue : Grouping avec profil arc.ArcContainerProjector → PROJ ACTIVE (profil)");
+        check(ArtecAspectDefinition.PROJ.isActiveOn(groupedProfiled),
+                "R1 revue : PROJ détecté actif via le profil projector");
+
+        IArchimateElement groupedMarked = IArchimateFactory.eINSTANCE.createGrouping();
+        addProp(groupedMarked, "@aspect.projectionable", "true");
+        check(ArtecAspectDefinition.PROJ.stateOn(groupedMarked) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R1 revue : Grouping avec marqueur @aspect.projectionable (sans profil) → PROJ ACTIVE");
+
+        // R1 prime via profil : un NON-Grouping porteur du profil projector reste ACTIVE.
+        IArchimateElement eventProfiled = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        addProfile(eventProfiled, "arc.ArcContainerProjector");
+        check(ArtecAspectDefinition.PROJ.stateOn(eventProfiled) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R1 revue : non-Grouping avec profil projector → PROJ ACTIVE (activation prime)");
+
+        // R6 — R1 PATH/REPRES ACTIFS sur une relation porteuse (pas seulement le cas nu).
+        IArchimateConcept pathRelation = IArchimateFactory.eINSTANCE.createAssociationRelationship();
+        addProp(pathRelation, "@path", "${name}");
+        check(ArtecAspectDefinition.PATH.stateOn(pathRelation) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R6 : relation portant @path → PATH ACTIVE");
+        IArchimateConcept represRelation = IArchimateFactory.eINSTANCE.createAssociationRelationship();
+        addProp(represRelation, "@repres.Repro", "md,json");
+        check(ArtecAspectDefinition.REPRES.stateOn(represRelation) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R6 : relation portant @repres.Repro → REPRES ACTIVE");
+
+        // R6 — CMD R1 avec le marqueur EXACT @cmd (pas seulement @cmd.Main).
+        IArchimateElement cmdExactEvent = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        addProp(cmdExactEvent, "@cmd", "echo ${name}");
+        check(ArtecAspectDefinition.CMD.stateOn(cmdExactEvent) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "R6 : non-process portant le marqueur exact @cmd → CMD ACTIVE (activation prime)");
+    }
+
+    /** Ajoute un profil nommé à un élément (helper de test). */
+    private static void addProfile(IArchimateElement element, String profileName) {
+        IProfile profile = IArchimateFactory.eINSTANCE.createProfile();
+        profile.setName(profileName);
+        element.getProfiles().add(profile);
     }
 
     private static void fromKey() {

@@ -23,7 +23,8 @@ import org.artec.doma.base.projection.ArcGroupingProjection;
 
 /**
  * Sous-menu contextuel de l'aspect <b>Projectionable</b> (sous {@code Local Aspects}
- * du menu "(@@) Vince Extension").
+ * du menu "(@@) Vince Extension"), label du pattern canonique (lot « labels menus » 2026-12-22) :
+ * {@code as Projectionable ...} (activateur) / {@code as @ Projectionable @} (menu d'actions).
  *
  * <b>ETAPE 2b — lien Adapter/Wrapper</b> : les actions résolvent le modèle via
  * {@link ArchiModelIdentifiedAdapter#wrapIdentified}, puis agissent dessus :
@@ -43,8 +44,9 @@ public class ArcProjectionAspectMenu {
 	}
 
 	/**
-	 * Ajoute le sous-menu "as & Projectionable §" dans le menu "Local Aspects",
-	 * uniquement si le concept sélectionné est en capacité d'être Projecteur (Grouping).
+	 * Ajoute le sous-menu Projectionable (label du pattern canonique) dans le menu
+	 * "Local Aspects", uniquement si le concept sélectionné est en capacité d'être
+	 * Projecteur (Grouping).
 	 */
 	public static void fill(IMenuManager localAspectsMenu, IArchimateConcept selectedConcept) {
 		fill(localAspectsMenu, selectedConcept, null);
@@ -73,10 +75,14 @@ public class ArcProjectionAspectMenu {
 				+ " aspectConféréd=" + IArcProjectionAble.isReallyProjectionEd(selectedConcept)
 				+ " déclarations=" + ArcProjection.getCreateViewNames(grouping).size());
 
-		MenuManager projectionMenu = new MenuManager("as " + IArcProjectionAble.ASPECT_NAME, MENU_ID);
+		// Lot « labels menus » 2026-12-22 : pattern canonique « as X ... » (activateur) /
+		// « as @ X @ » (menu d'actions) selon que l'aspect est conféré ou non.
+		boolean projectionEd = IArcProjectionAble.isReallyProjectionEd(selectedConcept);
+		MenuManager projectionMenu = new MenuManager(
+				ArcAspectMenus.menuLabel(IArcProjectionAble.ASPECT_NAME, projectionEd), MENU_ID);
 		localAspectsMenu.add(projectionMenu);
 
-		if (!IArcProjectionAble.isReallyProjectionEd(selectedConcept)) {
+		if (!projectionEd) {
 			projectionMenu.add(new Action("Conférer l'aspect " + IArcProjectionAble.ASPECT_NAME) {
 				@Override
 				public void run() {

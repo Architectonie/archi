@@ -8,7 +8,7 @@ import com.archimatetool.model.IArchimateModel;
 
 public interface IArcSelfViewAble extends IArcAspectAble {
 
-	String ASPECT_NAME = "§ Self.View §";
+	String ASPECT_NAME = "Self.View"; // lot « labels menus » 2026-12-22 : sans les marqueurs « § » historiques
 	String ASPECT_SELF_VIEW_ABLE_AROBASE_NAME = ArcModel.ARC_PROPERTY_AROBASE_NAME;
 
 	/**

@@ -67,6 +67,23 @@ public final class ArcAspectMenus {
 	private ArcAspectMenus() {
 	}
 
+	/**
+	 * Lot « labels menus d'aspects » (2026-12-22) — <b>pattern canonique</b> de label d'un
+	 * sous-menu d'aspect (harmonisation validée utilisateur) : <b>activateur</b>
+	 * {@code as X ...} quand l'aspect n'est PAS conféré sur l'entité, <b>menu d'actions</b>
+	 * {@code as @ X @} quand il l'est. Centralisé ici pour que tous les contributeurs
+	 * (y compris les aspects legacy Commandable/Pathable/Representable/SelfView dont les
+	 * {@code ASPECT_NAME} portaient historiquement des marqueurs « § ») partagent la même
+	 * convention d'affichage.
+	 *
+	 * @param aspectName nom simple de l'aspect (ex. "Commandable", SANS marqueurs « § »)
+	 * @param aspectActive true si l'aspect est conféré sur l'entité courante
+	 * @return le label du sous-menu, ex. {@code "as Commandable ..."} ou {@code "as @ Commandable @"}
+	 */
+	public static String menuLabel(String aspectName, boolean aspectActive) {
+		return aspectActive ? "as @ " + aspectName + " @" : "as " + aspectName + " ...";
+	}
+
 	/** @return l'id stable du sous-menu d'actions d'un aspect (ex. "aspect.menu.risk"). */
 	public static String aspectMenuId(String aspectKey) {
 		return MENU_ID_PREFIX + aspectKey;

@@ -15,7 +15,8 @@ import org.artec.doma.arcon.aspects.base.taskable.ArcJourney;
 import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
 import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.arcon.aspects.commandable.ArcCommandEd;
-import org.artec.doma.arcon.aspects.commandable.IArcCommandAble;
+import org.artec.doma.arcon.aspects.base.commandable.IArcCommandAble;
+import org.artec.doma.arcon.aspects.commandable.ArcCommandAbleViews;
 import org.artec.doma.arcon.ArcGenericArchifieds;
 import org.artec.doma.arcon.base.ArcLightArcOnArchiElement;
 import org.artec.doma.arcon.controllers.aspects.base.taskable.ArcControllerOfJourney;
@@ -149,10 +150,10 @@ public class ArcProfileDecoratorUtils {
 			}
 		}
 		if (!isCCommanded) {
-			Class work_ClassHandler = IArcCommandAble.isReallyCommandAble(concept);
+			Class work_ClassHandler = ArcCommandAbleViews.isReallyCommandAble(concept);
 			if (work_ClassHandler != null) {
 				if (work_ClassHandler == ArcCommandEd.class) {
-					ArcCommandEd tasker = IArcCommandAble.updateArconView(concept, dmao);
+					ArcCommandEd tasker = ArcCommandAbleViews.updateArconView(concept, dmao);
 				}
 			}
 		}

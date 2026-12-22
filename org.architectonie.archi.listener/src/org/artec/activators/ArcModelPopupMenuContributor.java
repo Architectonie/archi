@@ -40,6 +40,13 @@ import org.artec.doma.arcon.base.ArcModel;
  */
 public final class ArcModelPopupMenuContributor {
 
+	/**
+	 * Lot « labels menus » 2026-12-22 (réserve rev-menu-labels2 n°1) : label de l'item
+	 * « as Model » extrait en constante pour être verrouillé par le harnais
+	 * {@code ArcAspectMenuLabelsCharacterization} (un MenuItem SWT n'est pas testable headless).
+	 */
+	static final String AS_MODEL_LABEL = "as Model (ArcModel)";
+
 	private static final org.apache.commons.logging.Log LOGGER =
 			ArcPluginLogger.getLogger(ArcModelPopupMenuContributor.class);
 
@@ -342,12 +349,12 @@ public final class ArcModelPopupMenuContributor {
 		log("[ModelMenu] fill() model=" + (model == null ? "null" : model.getName())
 				+ " feat023=" + featOn + " aspectArcModel=" + aspect);
 		MenuItem asModel = new MenuItem(submenu, SWT.PUSH);
-		asModel.setText("as & Model § (ArcModel)");
+		asModel.setText(AS_MODEL_LABEL);
 		asModel.setEnabled(featOn && aspect);
 		asModel.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {
 			@Override
 			public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {
-				log("[ModelMenu] run: as Model § sur " + (model == null ? "null" : model.getName()));
+				log("[ModelMenu] run: as Model sur " + (model == null ? "null" : model.getName()));
 			}
 		});
 	}

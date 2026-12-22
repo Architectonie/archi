@@ -13,7 +13,7 @@ import com.archimatetool.model.impl.ArchimateConcept;
 public interface IArcRepresentAble extends IArcAspectAble {
 
 	
-	String ASPECT_NAME = "§ Representable §";
+	String ASPECT_NAME = "Representable"; // lot « labels menus » 2026-12-22 : sans les marqueurs « § » historiques
 	String ASPECT_REPRESENTABLE_AROBASE_NAME = "@repres";
 	
 	String PROPERTY_ASPECT_REPRESENTABLE_AROBASE_REPRESENTATIONS = ASPECT_REPRESENTABLE_AROBASE_NAME + ".Repro";

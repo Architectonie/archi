@@ -29,8 +29,9 @@ import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.arcon.aspects.commandable.ArcCommandEd;
 import org.artec.doma.arcon.aspects.commandable.ArcCommandEd.ExecutingTaskAction;
 import org.artec.doma.arcon.aspects.commandable.ArcCommandEd.ExecutingTaskDelegatedAction;
-import org.artec.doma.arcon.aspects.commandable.IArcCommandAble;
-import org.artec.doma.arcon.aspects.pathable.IArcPathAble;
+import org.artec.doma.arcon.aspects.base.commandable.IArcCommandAble;
+import org.artec.doma.arcon.aspects.commandable.ArcCommandAbleViews;
+import org.artec.doma.arcon.aspects.base.pathable.IArcPathAble;
 import org.artec.doma.arcon.aspects.representable.IArcRepresentAble;
 import org.artec.doma.arcon.aspects.self.viewable.IArcSelfViewAble;
 import org.artec.doma.arcon.controllers.aspects.base.taskable.ArcControllerOfTask;
@@ -175,7 +176,7 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					Class aspect_class_able = IArcPathAble.class;
 
 					if (aspect_really_class_able != null) {
-						MenuManager localAspectsMenu_aspectable = new MenuManager("as " + aspect_name + " ...",
+						MenuManager localAspectsMenu_aspectable = new MenuManager(ArcAspectMenus.menuLabel(aspect_name, aspect_really_ed),
 								"cmd.aspects.local.menu");
 
 						localAspectsMenu.add(localAspectsMenu_aspectable);
@@ -228,14 +229,14 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 
 					}
 
-					aspect_really_class_able = IArcCommandAble.isReallyCommandAble(selectedConcept);
+					aspect_really_class_able = ArcCommandAbleViews.isReallyCommandAble(selectedConcept);
 					aspect_name = IArcCommandAble.ASPECT_NAME;
 					aspect_really_ed = aspect_really_class_able != null
 							&& IArcCommandAble.isReallyCommandEd(selectedConcept);
 					aspect_class_able = IArcCommandAble.class;
 
 					if (aspect_really_class_able != null) {
-						MenuManager localAspectsMenu_aspectable = new MenuManager("as " + aspect_name + " ...",
+						MenuManager localAspectsMenu_aspectable = new MenuManager(ArcAspectMenus.menuLabel(aspect_name, aspect_really_ed),
 								"cmd.aspects.local.menu");
 
 						localAspectsMenu.add(localAspectsMenu_aspectable);
@@ -349,7 +350,9 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					}
 					if (IArcRepresentAble.isReallyRepresentAble(selectedConcept)) {
 						MenuManager localAspectsMenu_Representation = new MenuManager(
-								"as " + IArcRepresentAble.ASPECT_NAME + " ...", "repr.aspects.local.menu");
+								ArcAspectMenus.menuLabel(IArcRepresentAble.ASPECT_NAME,
+										IArcRepresentAble.isReallyRepresented(selectedConcept)),
+								"repr.aspects.local.menu");
 
 						// Action
 
@@ -565,7 +568,7 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					&& IArcSelfViewAble.isReallySelfViewEd(activeModel);
 
 			if (aspect_really_class_able != null) {
-				MenuManager localAspectsMenu_aspectable = new MenuManager("as " + aspect_name + " ...",
+				MenuManager localAspectsMenu_aspectable = new MenuManager(ArcAspectMenus.menuLabel(aspect_name, aspect_really_ed),
 						"cmd.aspects.local.menu");
 
 				localAspectsMenu.add(localAspectsMenu_aspectable);

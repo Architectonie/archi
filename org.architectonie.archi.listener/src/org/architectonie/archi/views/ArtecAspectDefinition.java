@@ -26,8 +26,10 @@ import com.archimatetool.model.ITechnologyProcess;
  * <ul>
  *   <li>un <b>symbole</b> évocateur (affiché sur les toggles et dans les menus) ;</li>
  *   <li>sa <b>clé</b> stable ({@code task}, {@code risk}, {@code obs}, {@code adr},
- *       {@code cmd}, {@code path}, {@code repres}, {@code projection}) — alignée sur le
- *       registre de menus {@code ArcAspectMenus} ;</li>
+ *       {@code cmd}, {@code path}, {@code repres}, {@code projection}) — les 4 premières sont
+ *       enregistrées dans le registre de menus {@code ArcAspectMenus} ; les 4 clés généralisées
+ *       (cmd/path/repres/projection) n'y sont PAS encore enregistrées (revue rev-aspects4 R7,
+ *       sans impact fonctionnel : le label est dérivé par convention) ;</li>
  *   <li>ses <b>profils</b> Archi et ses <b>préfixes de properties</b> — utilisés pour la
  *       détection d'aspect actif et le filtrage des properties par aspect ;</li>
  *   <li>sa <b>feature de référence</b> ({@link #featureRef()}) — affichée dans le tooltip
@@ -78,17 +80,27 @@ public enum ArtecAspectDefinition {
 
     // ===== Lot « aspects généralisés » (2026-12-22) =====
 
-    /** Aspect <b>Commandable</b> — {@code IArcCommandAble} (listener {@code aspects/commandable} :
-     *  {@code @cmd}, {@code @cmd.Main}, {@code @cmd.Main.Details}).
+    /** Aspect <b>Commandable</b> — {@code IArcCommandAble} (artec-archi
+     *  {@code aspects/base/commandable} depuis le lot « transfert aspects » 2026-12-22 :
+     *  {@code @cmd}, {@code @cmd.Main}, {@code @cmd.Main.Details} ; méthodes de vue/fabrique
+     *  dans le listener {@code ArcCommandAbleViews}, {@code ArcCommandEd} restant côté listener).
      *  Éligibilité validée utilisateur : UNIQUEMENT les Process (Business / Application /
-     *  Technology = « Implementation »), avec activation prime (R1). */
+     *  Technology = « Implementation »), avec activation prime (R1).
+     *  <p>Revue rev-aspects4 R4 — DIVERGENCE documentée : {@code ArcCommandAbleViews.isReallyCommandAble}
+     *  (ex-{@code IArcCommandAble.isReallyCommandAble}, déplacée lors du lot « transfert aspects »
+     *  2026-12-22) cible {@code ITechnologyElement} (pas les Process) et {@code ArcCommandEd} détecte les command
+     *  lines par {@code startsWith("@cmd") && endsWith("@start")} — le marqueur {@code @start} n'est
+     *  PAS couvert par le présent filtre de vue. L'arbitrage utilisateur (Process uniquement) prime
+     *  pour le filtre ; l'alignement enum/métier et le sort du marqueur {@code @start} sont tracés
+     *  au backlog (FEATURES_BACKLOG.md §6). */
     CMD("⌘", "cmd", "Commandable", "Commandes — processus porteur de commandes (@cmd, @cmd.Main)",
             List.of(), // pas de profil dédié : détection par properties
             List.of("@cmd.", "@cmd"),
             "#FEAT_0020"),
 
-    /** Aspect <b>Pathable</b> — {@code IArcPathAble} (listener {@code aspects/pathable} :
-     *  {@code @path}, défaut {@code ${name}}). Éligible sur tout concept. */
+    /** Aspect <b>Pathable</b> — {@code IArcPathAble} (artec-archi {@code aspects/base/pathable}
+     *  depuis le lot « transfert aspects » 2026-12-22 : {@code @path}, défaut {@code ${name}}).
+     *  Éligible sur tout concept. */
     PATH("➔", "path", "Pathable", "Chemin — entité porteuse de chemin (@path)",
             List.of(),
             List.of("@path.", "@path"),
@@ -106,13 +118,20 @@ public enum ArtecAspectDefinition {
 
     /** Aspect <b>Projectionable</b> — {@code IArcProjectionAble} (artec-archi
      *  {@code aspects/base/projectionable} : {@code @archi.create.view.*} — name/filter/width/
-     *  height/x/y/folder.path, vues indicées {@code <n>} — et {@code @archi.grouping.ref}).
+     *  height/x/y/folder.path, vues indicées {@code <n>} — {@code @archi.grouping.ref}, profil
+     *  {@code arc.ArcContainerProjector} et marqueur {@code @aspect.projectionable} posés par
+     *  {@code conferProjectionAspect}).
      *  Éligibilité validée utilisateur : restreinte aux <b>Grouping</b> (containers projectors),
      *  avec activation prime (R1). */
     PROJ("⧉", "projection", "Projectionable",
             "Projection — vues projetées / reflets (@archi.create.view.*)",
-            List.of(),
-            List.of("@archi.create.view.", "@archi.grouping.ref"),
+            // Revue rev-aspects4 R1 : profil CONFÉRANT l'aspect (IArcProjectionAble.ASPECT_PROFILE_NAME,
+            // posé par conferProjectionAspect) — sans lui, un Grouping conféré mais sans vue encore
+            // déclarée était ELIGIBLE_INACTIVE (non filtrable) alors que isReallyProjectionEd métier
+            // = true.
+            List.of("arc.ArcContainerProjector"),
+            // + marqueur EXACT de confération (IArcProjectionAble.PROPERTY_ASPECT_PROJECTIONABLE_AROBASE_).
+            List.of("@archi.create.view.", "@archi.grouping.ref", "@aspect.projectionable"),
             "#FEAT_0024_1_1");
 
     /** Lot 4G — feature CHAPEAU du « sélecteur d'aspects » dans Properties - Artec (label du
@@ -300,7 +319,10 @@ public enum ArtecAspectDefinition {
             case CMD -> el instanceof IBusinessProcess || el instanceof IApplicationProcess
                     || el instanceof ITechnologyProcess;
             case PROJ -> el instanceof IGrouping;
-            default -> true; // OBS/PATH/REPRES : déjà retournés ci-dessus (garde-fou)
+            // Revue rev-aspects4 R3 : cas EXPLICITES, SANS default — le compilateur impose
+            // l'exhaustivité : un 9e aspect ajouté plus tard NE compilera pas silencieusement
+            // comme « éligible sur tout élément ».
+            case OBS, PATH, REPRES -> true; // déjà retournés ci-dessus (tout concept) — garde-fou
         };
     }
 

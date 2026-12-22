@@ -9,6 +9,8 @@ import java.util.function.Consumer;
 import org.apache.commons.logging.Log;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.doma.arcon.base.ArcLightArcOnArchiElement;
+import org.artec.doma.arcon.aspects.base.commandable.ArcPropertyResolverForArchi;
+import org.artec.doma.arcon.aspects.base.commandable.IArcCommandAble;
 import org.artec.hexa.inliner.ClipboardUtil;
 import org.artec.hexa.iridium.ArcIridiumManager;
 import org.eclipse.emf.common.util.EList;
@@ -81,7 +83,7 @@ public class ArcCommandEd extends ArcLightArcOnArchiElement implements IArcComma
 			if (selectedComponent != null) {
 				LOGGER.info("Auto-Completion of " + selectedComponent.getName());
 				ArcCommandEd.setArobasedProperty(selectedComponent.getArchimateConcept(), PROPERTY_CMD_MAIN, "...");
-				IArcCommandAble.updateArconView(selectedComponent.getArchimateConcept(), selectedComponent);
+				ArcCommandAbleViews.updateArconView(selectedComponent.getArchimateConcept(), selectedComponent);
 			} else {
 				LOGGER.warn("Aucun DMO sélectionné pour le rafraîchissement");
 			}
