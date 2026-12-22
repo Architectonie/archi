@@ -27,6 +27,7 @@ public class ArcConsolePalette {
     public final Color propertyKnownFg;   // registre PROPERTY_KNOWN_FG — @propriété connue, jaune
     public final Color typeFg;            // registre TYPE_FG — Type connu (préfixe « Type.nom »), violet soutenu
     public final Color typeUnknownFg;     // registre TYPE_UNKNOWN_FG — Type non reconnu, violet clair, non gras
+    public final Color completionOkFg;    // registre COMPLETION_OK_FG — lot 4F : @task.Completion reconnu comme %, vert
 
     public ArcConsolePalette(Composite parent) {
         // toutes les couleurs viennent du REGISTRE (ArcConsoleColorRegistry)
@@ -44,12 +45,13 @@ public class ArcConsolePalette {
         propertyKnownFg = ArcConsoleColorRegistry.create(parent.getDisplay(), ArcConsoleColorRegistry.PROPERTY_KNOWN_FG);
         typeFg = ArcConsoleColorRegistry.create(parent.getDisplay(), ArcConsoleColorRegistry.TYPE_FG);
         typeUnknownFg = ArcConsoleColorRegistry.create(parent.getDisplay(), ArcConsoleColorRegistry.TYPE_UNKNOWN_FG);
+        completionOkFg = ArcConsoleColorRegistry.create(parent.getDisplay(), ArcConsoleColorRegistry.COMPLETION_OK_FG);
         neutralBg = parent.getBackground(); // appartient au parent : jamais disposé ici
     }
 
     /** Libère les couleurs possédées (neutralBg excepté). */
     public void dispose() {
-        for (Color c : new Color[] { yellowBg, greenBg, yellowBorderFocus, greenBorderFocus, inkFg, hintFg, orangeFg, blueFg, parenBlueFg, parenAzurFg, propertyFg, propertyKnownFg, typeFg, typeUnknownFg }) {
+        for (Color c : new Color[] { yellowBg, greenBg, yellowBorderFocus, greenBorderFocus, inkFg, hintFg, orangeFg, blueFg, parenBlueFg, parenAzurFg, propertyFg, propertyKnownFg, typeFg, typeUnknownFg, completionOkFg }) {
             if (c != null && !c.isDisposed()) {
                 c.dispose();
             }

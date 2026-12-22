@@ -8,22 +8,27 @@ import org.artec.archi.model.io.ArchiModelXmlImporter;
 import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.base.ArchiModelIdentifiedAdapter;
 import org.soe.tasking.ITask;
+import org.soe.tasking.ITaskEvent;
 import org.soe.tasking.Task;
+import org.soe.tasking.TaskEvent;
 
 import com.archimatetool.model.IArchimateElement;
 import com.archimatetool.model.IArchimateFactory;
 import com.archimatetool.model.IArchimateModel;
+import com.archimatetool.model.IProfile;
 import com.archimatetool.model.IProperty;
 
 /**
- * Caractérisation headless d'{@link ArcTaskEvent} pour les lots 0 à 2 du
+ * Caractérisation headless d'{@link ArcTaskEvent} pour les lots 0 à 3A du
  * refactoring TaskEvent. Cette classe est volontairement hors {@code src/} :
  * elle n'est pas packagée dans le plugin et se lance avec le classpath listener
  * de développement.
  *
  * <p>Le lot 0 figeait les défauts avec {@code CURRENT_BUG}. Le lot 2 inverse
  * explicitement ces assertions avec {@code checkLot2} : lecture des clés legacy,
- * conservation de la complétion brute et rendus depuis les propriétés.
+ * conservation de la complétion brute et rendus depuis les propriétés. Le lot 3A
+ * ajoute le contrat {@link ITaskEvent} et le cadrage sans changer l'initialisation
+ * des propriétés ni la priorité actuelle des valeurs de complétion.
  */
 public final class ArcTaskEventCharacterization {
 
@@ -35,12 +40,17 @@ public final class ArcTaskEventCharacterization {
     public static void main(String[] args) throws Exception {
         constructionInitializesNineArobasedProperties();
         embeddedTaskDelegationIsPreserved();
+        taskEventContractAndCadrageAreExposed();
+        customTaskContractIsPreservedByAdapter();
+        snapshotSemanticsAndNullDetachAreExplicit();
+        embeddedTaskStillWinsOverPropertySetters();
         completionRawValuesAndLegacyFallbackAreRead();
         legacyNonArobasedKeysAreRead();
         fourKeySignatureRendersFromProperties();
+        primaryProfileDeclaresTemporalIcon();
         realLegacyModelReopens();
-        System.out.println("OK ArcTaskEvent lot 2 : " + checks
-                + " checks (legacy, complétion brute et rendus depuis les propriétés)");
+        System.out.println("OK ArcTaskEvent lot 3A : " + checks
+                + " checks (contrat ITaskEvent, cadrage et préservation des lots 0 à 2)");
     }
 
     private static void constructionInitializesNineArobasedProperties() {
@@ -91,6 +101,135 @@ public final class ArcTaskEventCharacterization {
         checkEquals("true", exactValue(event, "@task.Completion"), "Synchronisation completion");
         checkEquals("2026-12-20", exactValue(event, "@task.Date"), "Synchronisation date");
         checkEquals("[P_10956 - Docker]", exactValue(event, "@task.Project"), "Synchronisation projet");
+    }
+
+    private static void taskEventContractAndCadrageAreExposed() {
+        ArcTaskEvent fromProperties = new ArcTaskEvent();
+        checkLot3A(fromProperties instanceof ITaskEvent, "ArcTaskEvent expose le contrat ITaskEvent");
+        checkLot3A(fromProperties instanceof ITask, "ArcTaskEvent reste une ITask");
+        checkLot3A(!fromProperties.hasCadrage(), "Un intervalle vide ne matérielise pas de cadrage");
+        checkLot3A(fromProperties.getTaskEvent() instanceof TaskEvent,
+                "Les propriétés sont exposées via un instantané TaskEvent");
+
+        setExactProperty(fromProperties, "@task.Interval", "2026-12-20_2026-12-21");
+        checkLot3A(fromProperties.hasCadrage(), "Le cadrage canonique est lu depuis les propriétés");
+        checkLot3A(fromProperties.getTaskEvent().hasCadrage(),
+                "L'instantané TaskEvent porte le même cadrage canonique");
+
+        ArcTaskEvent legacyInterval = new ArcTaskEvent();
+        setExactProperty(legacyInterval, "task.Interval", "2026-06-08_2026-06-09");
+        checkLot3A(legacyInterval.hasCadrage(), "Le cadrage legacy non arobé reste lisible");
+
+        TaskEvent embedded = TaskEvent.builder()
+                .date("2026-12-20")
+                .intervalleDate("2026-12-20", "2026-12-21")
+                .label("Événement embarqué")
+                .build();
+        ArcTaskEvent embeddedArc = new ArcTaskEvent();
+        embeddedArc.setTaskEvent(embedded);
+        checkLot3A(embeddedArc.getTask() == embedded, "L'API historique getTask reste compatible");
+        checkLot3A(embeddedArc.getTaskEvent() == embedded, "Le TaskEvent embarqué est délégué sans copie");
+        checkLot3A(embeddedArc.hasCadrage(), "Le cadrage du TaskEvent embarqué est délégué");
+
+        ArcTaskEvent punctualArc = new ArcTaskEvent();
+        punctualArc.setTaskEvent(TaskEvent.builder()
+                .date("2026-12-20")
+                .label("Événement ponctuel")
+                .build());
+        checkLot3A(!punctualArc.hasCadrage(), "Un TaskEvent embarqué sans intervalle reste ponctuel");
+
+        ITask ordinaryTask = Task.builder()
+                .completed(true)
+                .date("2026-12-20")
+                .workPoints(7)
+                .impactPoints(3)
+                .intervalleDate("2026-12-20", "2026-12-21")
+                .projet("Projet ordinaire")
+                .service("Service ordinaire")
+                .label("Task ordinaire")
+                .details("Détails ordinaires")
+                .build();
+        ArcTaskEvent compatibleArc = new ArcTaskEvent();
+        compatibleArc.setTask(ordinaryTask);
+        checkLot3A(compatibleArc.getTask() == ordinaryTask,
+                "setTask(ITask) conserve l'objet historique et son identité");
+        checkLot3A(compatibleArc.getTaskEvent() != ordinaryTask,
+                "Une Task ordinaire est adaptée par une vue ITaskEvent distincte");
+        checkLot3A(compatibleArc.getTaskEvent() == compatibleArc.getTaskEvent(),
+                "L'adaptateur d'une task embarquée est stable entre les lectures");
+        checkEquals(ordinaryTask.getDate(), compatibleArc.getTaskEvent().getDate(),
+                "L'adaptation d'une Task ordinaire conserve la date");
+        checkEquals(ordinaryTask.getInterval(), compatibleArc.getInterval(),
+                "Les getters historiques utilisent la délégation TaskEvent");
+        checkEquals(ordinaryTask.getCompletion(), compatibleArc.getCompletion(),
+                "L'adaptation conserve la complétion brute");
+        checkEquals(ordinaryTask.getWorkPoints(), compatibleArc.getWorkPoints(),
+                "L'adaptation conserve les points de travail");
+        checkEquals(ordinaryTask.getImpactPoints(), compatibleArc.getImpactPoints(),
+                "L'adaptation conserve les points d'impact");
+        checkEquals(ordinaryTask.getProject(), compatibleArc.getProject(),
+                "L'adaptation conserve le projet");
+        checkEquals(ordinaryTask.getService(), compatibleArc.getService(),
+                "L'adaptation conserve le service");
+        checkEquals(ordinaryTask.getDetails(), compatibleArc.getDetails(),
+                "L'adaptation conserve les détails");
+        checkEquals(ordinaryTask.toStringMD(), compatibleArc.toStringMD(),
+                "Le rendu MD d'une Task ordinaire reste identique");
+        checkEquals(ordinaryTask.toStringYAML(), compatibleArc.toStringYAML(),
+                "Le rendu YAML d'une Task ordinaire reste identique");
+        checkLot3A(compatibleArc.hasCadrage(), "Le cadrage d'une Task ordinaire adaptée est conservé");
+    }
+
+    private static void customTaskContractIsPreservedByAdapter() {
+        ITask custom = new ITask() {
+            @Override public String getLabel() { return "Custom"; }
+            @Override public String getDate() { return "2026-12-20"; }
+            @Override public String getCompletion() { return "80%"; }
+            @Override public String getWorkPoints() { return "7"; }
+            @Override public String getImpactPoints() { return "3"; }
+            @Override public String getInterval() { return "2026-12-20_2026-12-21"; }
+            @Override public String getProject() { return "Projet custom"; }
+            @Override public String getService() { return "Service custom"; }
+            @Override public String getDetails() { return "Détails custom"; }
+            @Override public boolean isCompleted() { return true; }
+            @Override public String toStringMD() { return "CUSTOM_MD"; }
+            @Override public String toStringYAML() { return "CUSTOM_YAML"; }
+        };
+        ArcTaskEvent event = new ArcTaskEvent();
+        event.setTask(custom);
+
+        checkLot3A(event.isCompleted(), "L'adaptateur préserve isCompleted polymorphe");
+        checkEquals("CUSTOM_MD", event.toStringMD(), "Le rendu MD custom est délégué");
+        checkEquals("CUSTOM_YAML", event.toStringYAML(), "Le rendu YAML custom est délégué");
+        checkLot3A(event.getTaskEvent().isCompleted(),
+                "La vue ITaskEvent préserve aussi isCompleted polymorphe");
+        checkEquals("CUSTOM_MD", event.getTaskEvent().toStringMD(),
+                "La vue ITaskEvent préserve le rendu custom");
+        checkLot3A(event.hasCadrage(), "Le cadrage de la task custom reste dérivé de son intervalle");
+    }
+
+    private static void snapshotSemanticsAndNullDetachAreExplicit() {
+        ArcTaskEvent event = new ArcTaskEvent();
+        ITaskEvent first = event.getTaskEvent();
+        ITaskEvent second = event.getTaskEvent();
+        checkLot3A(first != second, "Chaque lecture sans task embarquée crée un instantané detached");
+        ((TaskEvent) first).setLabel("Modification detached");
+        checkEquals("", event.getTaskLabel(), "Une mutation d'instantané n'est pas propagée aux propriétés");
+
+        event.setTaskEvent(null);
+        check(event.getTask() == null, "setTaskEvent(null) détache l'objet historique");
+        checkLot3A(event.getTaskEvent() != null, "Sans task embarquée, une vue par propriétés reste disponible");
+        checkLot3A(!event.hasCadrage(), "Après détachement null, le cadrage vide est conservé");
+    }
+
+    private static void embeddedTaskStillWinsOverPropertySetters() {
+        ArcTaskEvent event = new ArcTaskEvent();
+        event.setTask(Task.builder().date("2026-12-20").label("A").build());
+        event.setTaskLabel("B");
+
+        checkEquals("B", exactValue(event, "@task.Label"), "Le setter historique modifie la propriété");
+        checkEquals("A", event.getLabel(), "La task embarquée reste la source des getters ITask");
+        checkEquals("A", event.getTaskEvent().getLabel(), "La vue ITaskEvent suit la task embarquée");
     }
 
     private static void completionRawValuesAndLegacyFallbackAreRead() {
@@ -178,6 +317,14 @@ public final class ArcTaskEventCharacterization {
                 "Handler concret ArcTaskEvent détecté");
     }
 
+    private static void primaryProfileDeclaresTemporalIcon() {
+        IProfile profile = new ArcTaskEvent().createArcOnPrimaryProfile();
+        checkEquals("arc.ArcTaskEvent", profile.getName(), "Nom du profil palette legacy");
+        checkEquals("ImplementationEvent", profile.getConceptType(), "Concept du profil palette legacy");
+        checkEquals("images/clipboard_organization_list_planning_task_event_icon_265393.16.png",
+                profile.getImagePath(), "Icône 16 px déclarée par l'ancien profil encore utilisé en 4D2");
+    }
+
     private static void realLegacyModelReopens() throws Exception {
         String resource = "legacy/task/VBO_064_ArchiCoop.gen_0.task-legacy.archimate";
         IArchimateModel model;
@@ -231,6 +378,10 @@ public final class ArcTaskEventCharacterization {
 
     private static void checkLot2(boolean condition, String message) {
         check(condition, "LOT2 — " + message);
+    }
+
+    private static void checkLot3A(boolean condition, String message) {
+        check(condition, "LOT3A — " + message);
     }
 
     private static void checkEquals(Object expected, Object actual, String message) {

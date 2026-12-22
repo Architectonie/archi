@@ -62,6 +62,16 @@ public class ArchitectoniePlugin extends AbstractUIPlugin {
 		// (valeurs par défaut en dur dans artec-archi, toutes à true ; ajustables ici)
 		org.artec.archi.model.feature.ArcFeatures.init();
 
+		// Lot 4F-B2 : renderer du label Taskable conditionnel dynamique (macro ${if-tasklabel:...}).
+		// Enregistré en DERNIER sur le TextRenderer : dans la boucle de stabilisation, les renderers
+		// Archi natifs (Name, Properties) passent avant lui et résolvent les expressions imbriquées.
+		try {
+			org.artec.doma.arcon.base.ArcTaskableLabelRenderer.registerOnDefaultTextRenderer();
+		} catch (Throwable t) {
+			// robustesse RCP : aucune erreur d'enregistrement ne fait échouer le démarrage du plugin
+			ArcPluginLogger.getLogger(ArchitectoniePlugin.class).error("Lot 4F renderer label Taskable non enregistré: " + t.getMessage(), t);
+		}
+
 		// FEAT_024 : spécialisation programmatique uniquement — la vue « (@@) Properties » partage
 		// le contributorId d'Archi ; le bouton Emit est greffé en Java par ArcPropertiesEmitGraft
 		// (appelé depuis ArcPropertiesView.createPropertySheetPage). Aucun enregistrement XML custom.

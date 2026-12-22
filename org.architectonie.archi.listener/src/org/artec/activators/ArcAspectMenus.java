@@ -23,9 +23,9 @@ import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
  * <p>Deux menus distincts par aspect, avec des ids et des labels distincts :
  * <ul>
  *   <li><b>Menu d'actions d'aspect</b> ({@link #ensureAspectMenu}), id
- *       {@code aspect.menu.<clé>}, label {@code @ X @} porté par l'interface de
- *       l'aspect (ex. {@code IArcRiskable.ASPECT_MENU_LABEL = "@ Risk @"},
- *       {@code IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE = "@ Observable @"})
+ *       {@code aspect.menu.<clé>}, label {@code as @ X @} porté par l'interface de
+ *       l'aspect (ex. {@code IArcRiskable.ASPECT_MENU_LABEL = "as @ Risk @"},
+ *       {@code IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE = "as @ Observable @"})
  *       — affiché quand l'aspect est actif, reçoit clean/complete et les actions
  *       de l'aspect ;</li>
  *   <li><b>Menu activateur d'aspect</b> ({@link #ensureAspectActivatorMenu}), id
@@ -57,10 +57,10 @@ public final class ArcAspectMenus {
 	private static final Map<String, Integer> ASPECT_PRIORITIES = new HashMap<>();
 
 	static {
-		// Libellés portés par les interfaces d'aspect (unification "@ X @" pour les menus d'actions).
-		registerAspectActionLabel("risk", IArcRiskable.ASPECT_MENU_LABEL);      // "@ Risk @"
-		registerAspectActionLabel("obs", IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE); // "@ Observable @"
-		registerAspectActionLabel("adr", org.artec.doma.arcon.aspects.base.adr.base.ArcAdrAspect.ASPECT_MENU_LABEL); // "@ ADR @"
+		// Libellés portés par les interfaces d'aspect (unification "as @ X @" pour les menus d'actions).
+		registerAspectActionLabel("risk", IArcRiskable.ASPECT_MENU_LABEL);      // "as @ Risk @"
+		registerAspectActionLabel("obs", IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE); // "as @ Observable @"
+		registerAspectActionLabel("adr", org.artec.doma.arcon.aspects.base.adr.base.ArcAdrAspect.ASPECT_MENU_LABEL); // "as @ ADR @"
 		registerAspectActionLabel(IArcTaskAble.ASPECT_KEY, IArcTaskAble.ASPECT_MENU_LABEL); // "as @ Task @"
 	}
 
@@ -77,7 +77,7 @@ public final class ArcAspectMenus {
 		return ACTIVATOR_MENU_ID_PREFIX + aspectKey;
 	}
 
-	/** Enregistre le label du menu d'actions d'un aspect (ex. "obs" -> "@ Observable @"). */
+	/** Enregistre le label du menu d'actions d'un aspect (ex. "obs" -> "as @ Observable @"). */
 	public static void registerAspectActionLabel(String aspectKey, String label) {
 		ACTION_LABELS.put(aspectKey, label);
 	}
@@ -124,7 +124,7 @@ public final class ArcAspectMenus {
 
 	/**
 	 * Variante avec libellé porté par l'interface de l'aspect (ex.
-	 * {@code IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE = "@ Observable @"}).
+	 * {@code IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE = "as @ Observable @"}).
 	 * Si le sous-menu existe déjà, il est retourné tel quel (id stable = clé d'aspect).
 	 */
 	public static MenuManager ensureAspectMenu(IMenuManager parent, String aspectKey, String aspectLabel) {

@@ -153,14 +153,14 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 
 					// Entités Controlled Archi Concept (ArcLightArcOnGenericArchified) :
 					// clean/complete des attribute-properties, par aspect actif + général.
-					// APPELÉ AVANT ArcRiskAspectMenu pour créer le menu d'actions "@ Risk @".
+					// APPELÉ AVANT ArcRiskAspectMenu pour créer le menu d'actions "as @ Risk @".
 					ArcGenericAspectMenu.fill(localAspectsMenu, selectedConcept);
 
 					// FEAT_029 - Merge d'Arcons : sous-menu « o Refatoe o » placé JUSTE APRÈS
 					// le menu « ..default-valued properties.. » (sélection multi, 2 Arcons requis)
 					ArcRefactorMenu.fill(localAspectsMenu, viewer);
 
-					// Aspect Riskable : actions de projection accrochées sous "@ Risk @"
+					// Aspect Riskable : actions de projection accrochées sous "as @ Risk @"
 					// si l'entité est adaptée, sinon "Conférer l'aspect" sous l'activateur
 					// "as Riskable ...".
 					ArcRiskAspectMenu.fill(localAspectsMenu, selectedConcept);
@@ -403,7 +403,7 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					// Aspect Observable : ACTIVATEUR "as Observable ..." (id aspect.activator.obs),
 					// masqué dès que l'aspect est actif (marqueur "@obs" : @obs.uri renseigné
 					// ou toute property "@obs.*" présente). Le menu d'actions de l'aspect actif
-					// est le sous-menu PARTAGÉ "@ Observable @" (id aspect.menu.obs), créé/trouvé
+					// est le sous-menu PARTAGÉ "as @ Observable @" (id aspect.menu.obs), créé/trouvé
 					// via le registre ArcAspectMenus (ex. par ArcGenericAspectMenu).
 					if (!isObsAspectActive(selectedConcept)) {
 						MenuManager observableActivatorMenu = ArcAspectMenus.ensureAspectActivatorMenu(

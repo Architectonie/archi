@@ -6,12 +6,14 @@ import org.artec.doma.ArcArchiProfileUtils;
 import org.artec.doma.arcon.ArcComputedWorkPoints;
 import org.artec.doma.arcon.ArcProjectWorkPackage;
 import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.aaa.one.ArcTaskEvent;
 import org.artec.doma.arcon.aspects.base.observable.abs.IArcResourceSimplObservable;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFileArtefact;
 import org.artec.doma.arcon.aspects.base.observable.base.IArcComputedWorkPointable;
 import org.artec.doma.arcon.aspects.base.taskable.ArcJourney;
 import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
+import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.arcon.aspects.commandable.ArcCommandEd;
 import org.artec.doma.arcon.aspects.commandable.IArcCommandAble;
 import org.artec.doma.arcon.ArcGenericArchifieds;
@@ -24,6 +26,7 @@ import com.archimatetool.model.IArchimateConcept;
 import com.archimatetool.model.IArchimateElement;
 import com.archimatetool.model.IDiagramModelArchimateComponent;
 import com.archimatetool.model.IDiagramModelArchimateObject;
+import com.archimatetool.model.IDiagramModelObject;
 import com.archimatetool.model.IProfile;
 
 /**
@@ -42,6 +45,19 @@ public class ArcProfileDecoratorUtils {
 			return;
 		}
 
+		// Lot 4B2 : un legacy TaskEvent est rouvert/décoré, jamais initialisé par ce chemin.
+		// Les constructeurs Task/Journey et pack() peuvent écrire nom, documentation,
+		// identité et défauts ; ils sont réservés à une création explicite (lot 4E).
+		// Par protection, ce retour anticipé suspend aussi les autres décorations
+		// automatiques sur un multi-profil TaskEvent : elles pourraient réinitialiser
+		// le concept via leurs propres createArcon/updateArconView. Ce veto visuel
+		// temporaire devra être réévalué lors de la migration des factories (lot 4E).
+		if (concept instanceof ArcTaskEvent
+				|| IArcTaskAble.hasProfile(concept, IArcTaskAble.PROFILE_ARC_TASK_EVENT)) {
+			decorateLegacyTaskEvent(concept, dmao);
+			return;
+		}
+
 		// Récupérer les profils de l'élément
 		List<IProfile> profiles = concept.getProfiles(); // ArcDiagramModelArchimateObjectUtils.getArchimateElement(dmao).getProfiles();
 		boolean isTaskabled = false;
@@ -56,9 +72,9 @@ public class ArcProfileDecoratorUtils {
 					ArcArchiProfileUtils.ARC_PROFILES);
 	
 			if (matchingProfiles == null || matchingProfiles.isEmpty()) {
-				// 2.2 : arc.ArcTaskEvent n'est pas encore dans ARC_PROFILES. La
-				// détection Taskable doit donc être tentée avant ce return, sans
-				// changer le comportement des autres profils inconnus.
+				// Si aucun profil ARC_PROFILES ne correspond, la détection Taskable
+				// est tentée avant ce return, sans changer le comportement des autres
+				// profils inconnus. Le veto TaskEvent ci-dessus reste prioritaire.
 				ArcControllerOfTask.updateTaskableArconView(concept, dmao);
 				return;
 			}
@@ -132,5 +148,26 @@ public class ArcProfileDecoratorUtils {
 			}
 		}
 
+	}
+
+	/**
+	 * Présente un legacy TaskEvent sans instancier de Control métier et sans écrire
+	 * dans le concept. Journey reste prioritaire lorsqu'il coexiste avec TaskEvent.
+	 */
+	private static void decorateLegacyTaskEvent(IArchimateConcept concept,
+			IDiagramModelArchimateComponent dmao) {
+		if (!(dmao instanceof IDiagramModelArchimateObject dmo)) {
+			return;
+		}
+		if (IArcTaskAble.hasProfile(concept, IArcTaskAble.PROFILE_ARC_JOURNEY)) {
+			ArcTask.forceLabelExpression(dmo);
+			dmo.setFillColor("#ffb7b7");
+			dmo.setLineColor("#ad7c7c");
+		} else {
+			dmo.setFillColor("#A55BF0");
+			dmo.setLineColor("#441A6E");
+		}
+		dmo.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);
+		dmo.setLineWidth(3);
 	}
 }

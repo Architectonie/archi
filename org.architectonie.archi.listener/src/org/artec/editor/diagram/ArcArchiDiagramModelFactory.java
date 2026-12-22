@@ -2,6 +2,8 @@ package org.artec.editor.diagram;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 import org.artec.doma.arcon.ArcFileArterfact;
 import org.artec.doma.arcon.ArcModel;
@@ -9,7 +11,7 @@ import org.artec.doma.arcon.ArcProjectWorkPackage;
 import org.artec.doma.arcon.ArcTechnicalProcess;
 import org.artec.doma.arcon.IArcPackage;
 import org.artec.doma.arcon.aaa.one.ArcJiraEvent;
-import org.artec.doma.arcon.aaa.one.ArcTaskEvent;
+import org.artec.doma.arcon.aspects.base.taskable.ArcTaskEventControl;
 import org.artec.doma.arcon.abs.IArcLightOn;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFileArtefact;
@@ -31,6 +33,7 @@ import org.artec.view.dnd.ArcClipboardUtils;
  */
 
 import org.eclipse.draw2d.geometry.Dimension;
+import org.eclipse.emf.ecore.EAnnotation;
 import org.eclipse.emf.ecore.EClass;
 import org.soe.accroc.ArcAccrocheurUtil;
 import org.soe.accroc.IAccrocheur;
@@ -59,6 +62,23 @@ import com.archimatetool.model.IProfile;
  * @author Vince
  */
 public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory implements ICreationFactory {
+
+	/** Nom de fallback posé avant createArcon quand le provider Archi retourne un nom vide (EClass custom). */
+	private static final String DEFAULT_TASK_EVENT_NAME = "TaskEvent";
+
+	private static final Set<String> SUPPORTED_MARKERS = Set.of(
+			ArcModel.ARC_TYPE,
+			ArcFeature.ARC_TYPE,
+			IArcPackage.ARC_TYPE__JIRA_EVENT,
+			IArcPackage.ARC_TYPE__PROJECT_WP,
+			ArcFileArterfact.ARC_TYPE,
+			ArcJourney.ARC_TYPE,
+			ArcJourney.ARC_SUBTYPE_UNIQ_DAILY_JOURNEY,
+			ArcSimplObservedFileArtefact.ARC_TYPE,
+			ArcTechnicalProcess.ARC_TYPE,
+			ArcSimplePeriObservedFileArtefact.ARC_TYPE,
+			ArcTask.ARC_TYPE,
+			IArcPackage.ARC_TYPE__TASK_EVENT);
 
 	public ArcArchiDiagramModelFactory(EClass template, Object property) {
 		super(template, property);
@@ -125,26 +145,18 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 
 	@Override
 	public Object getNewObject() {
-		Object fromArchi = null;
-		try {
-			fromArchi = super.getNewObject();
-		} catch (ClassCastException cex) {
-			fromArchi = ArcArchimateViewUtils.createArcModel_but_Vieweable_via_Command();
-
-		}
+		String type = getMarkerType();
+		validateMarker(type);
+		Object fromArchi = createBaseObject();
 		if (fromArchi instanceof IDiagramModelArchimateObject) {
 			IDiagramModelArchimateObject dmo = (IDiagramModelArchimateObject) fromArchi;
 			IArchimateElement archiElement = dmo.getArchimateElement();
-
-			// 3. Lire le marqueur depuis ... le TEMPLATE !!!!
-
-			String type = IArcPackage.eINSTANCE.getArcEClassMarker((EClass) getObjectType(),
-					IArcPackage.ARC__ARCHI_OVER__MARKER_FIELD__TYPE);
 
 			if (type != null) {
 				System.out.println("Arc-EClass Marker: " + type); // Affiche "DEFAULT_MARKER"
 
 				IArcLightOn newArcon = null;
+				boolean profileEmbeddedByCreation = false;
 
 				switch (type) {
 				case ArcModel.ARC_TYPE:
@@ -211,22 +223,33 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 					newArcon = ArcControllerOfTask.createArcon(archiElement, dmo);
 					break;
 				case IArcPackage.ARC_TYPE__TASK_EVENT:
+					// 4E2.1 : création explicite du Control, y compris avant l'attachement
+					// du nouvel élément par le command Archi. Le Control pose déjà le profil.
+					// B1 : pour une EClass custom, ArchiLabelProvider.getDefaultName retourne ""
+					// (aucun provider enregistré par identité de EClass). Poser un fallback
+					// déterministe AVANT createArcon ; le nommage historique plus bas écrasera
+					// ce nom et la resync label/data déjà en place alignera le Control.
+					// Garde alignée sur la précondition du Control (trim().length() <= 1).
+					if (archiElement.getName() == null || archiElement.getName().trim().length() <= 1) {
+						archiElement.setName(DEFAULT_TASK_EVENT_NAME);
+					}
+					newArcon = ArcTaskEventControl.createArcon(archiElement, dmo, getActiveModel());
+					// Lot 4F : TaskEvent hérite du label Expression de Task (conditionnel dynamique).
+					ArcTaskEventControl.forceLabelExpression(dmo);
+					profileEmbeddedByCreation = true;
+					break;
 				default:
-					newArcon = new ArcTaskEvent();
-					((ArcTaskEvent) newArcon).registryAndSynchronizeProperties(archiElement);
-					dmo.setFillColor("#A55BF0");
-					dmo.setLineColor("#441A6E");
-					dmo.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);
-					dmo.setLineWidth(3);
+					throw new IllegalArgumentException("Marker Arc inconnu: " + type);
 
 				}
 
 				// __________________________________________
 				// Profile embeddings
 				
-				IProfile primaryProfileToSearch = newArcon.createArcOnPrimaryProfile();
+				IProfile primaryProfileToSearch = profileEmbeddedByCreation ? null
+						: newArcon.createArcOnPrimaryProfile();
 				if (primaryProfileToSearch != null) {
-					IArchimateModel currentModel = ArcArchimateViewUtils.getActiveModel();
+					IArchimateModel currentModel = getActiveModel();
 					// ArchimateModelUtils.
 					IProfile profile = ArcArchimateModelUtils.findOrBuild_ProfileForNewConcept(currentModel,
 							archiElement, primaryProfileToSearch.getName());
@@ -242,7 +265,7 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 				}
 
 				try {
-					IArcPackage.eINSTANCE.markEObject((EClass) getObjectType(), archiElement, newArcon);
+					markEObject((EClass) getObjectType(), archiElement, newArcon);
 
 				} catch (ArcAdaptationException e) {
 					// TODO Auto-generated catch block
@@ -250,10 +273,9 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 				}
 
 				String naming_clipboard_computed_name = null;
-				String naming_marked_name = IArcPackage.eINSTANCE.getArcEClassMarker((EClass) getObjectType(),
-						IArcPackage.ARC__ARCHI_OVER__MARKER_FIELD__DEFAULT_NAME);
+				String naming_marked_name = getDefaultNameMarker();
 
-				String[] data = ArcClipboardUtils.checkClipboardForData();
+				String[] data = checkClipboardForData();
 				if (data != null && data.length == 1) {
 					List<IAccrocheur> accroch = ArcAccrocheurUtil.getInstance().parse(data[0]);
 
@@ -302,14 +324,67 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 					}
 				}
 
+				// Le nommage historique a lieu après la création des Arcons. Pour TaskEvent,
+				// garder le label persisté et le data object alignés sur le nom final.
+				if (newArcon instanceof ArcTaskEventControl taskEventControl
+						&& !Objects.equals(archiElement.getName(),
+								taskEventControl.getProperty(ArcTaskEventControl.PROPERTY_LABEL))) {
+					String finalName = archiElement.getName();
+					taskEventControl.setArobasedProperty(ArcTaskEventControl.PROPERTY_LABEL, finalName);
+					taskEventControl.getData().setLabel(finalName);
+				}
 			}
 
 		}
 		return fromArchi;
 	}
 
+	/** Refuse tout marker non déclaré avant la création de l'objet Archi de base. */
+	private static void validateMarker(String type) {
+		if (type != null && !SUPPORTED_MARKERS.contains(type)) {
+			throw new IllegalArgumentException("Marker Arc inconnu: " + type);
+		}
+	}
 
+	/** Lit le marker métier avant toute création, pour permettre sa validation précoce. */
+	String getMarkerType() {
+		if (!(getObjectType() instanceof EClass eClass)) {
+			return null;
+		}
+		EAnnotation annotation = eClass.getEAnnotation(IArcPackage.ARC__ARCHI_OVER__NAMESPACE);
+		return annotation == null ? null
+				: annotation.getDetails().get(IArcPackage.ARC__ARCHI_OVER__MARKER_FIELD__TYPE);
+	}
 
+	/** Marque l'élément ; point d'extension headless pour les caractérisations. */
+	void markEObject(EClass template, IArchimateElement element, IArcLightOn arcon)
+			throws ArcAdaptationException {
+		IArcPackage.eINSTANCE.markEObject(template, element, arcon);
+	}
 
+	/** Lit le nom par défaut du marker ; point d'extension headless. */
+	String getDefaultNameMarker() {
+		return IArcPackage.eINSTANCE.getArcEClassMarker((EClass) getObjectType(),
+				IArcPackage.ARC__ARCHI_OVER__MARKER_FIELD__DEFAULT_NAME);
+	}
+
+	/** Résout le modèle actif ; point d'extension headless pour les caractérisations. */
+	IArchimateModel getActiveModel() {
+		return ArcArchimateViewUtils.getActiveModel();
+	}
+
+	/** Lit le presse-papiers ; point d'extension headless pour les caractérisations. */
+	String[] checkClipboardForData() {
+		return ArcClipboardUtils.checkClipboardForData();
+	}
+
+	/** Crée l'objet Archi de base, en conservant le fallback historique des modèles Arc. */
+	Object createBaseObject() {
+		try {
+			return super.getNewObject();
+		} catch (ClassCastException cex) {
+			return ArcArchimateViewUtils.createArcModel_but_Vieweable_via_Command();
+		}
+	}
 
 }

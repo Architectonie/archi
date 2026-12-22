@@ -78,7 +78,7 @@ public final class ArcRefactorMenu {
 	public static void fill(IMenuManager localAspectsMenu, EditPartViewer viewer) {
 		List<Object> selection = selectedDiagramObjects(viewer);
 		MenuManager refactorMenu = new MenuManager(ArcGenericArchifieds.REFACTOR_SUBMENU, REFACTOR_MENU_ID);
-		// Insertion juste APRÈS le menu « ..default-valued properties.. » (et donc avant « @ Risk @")
+		// Insertion juste APRÈS le menu « ..default-valued properties.. » (et donc avant « as @ Risk @»)
 		if (localAspectsMenu.find(ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID) != null) {
 			localAspectsMenu.insertAfter(ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID, refactorMenu);
 		} else {

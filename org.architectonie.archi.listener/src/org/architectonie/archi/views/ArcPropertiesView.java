@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.artec.activators.ArcPluginLogger;
+import org.artec.doma.arcon.aspects.base.taskable.ArcCompletionParser;
 import org.architectonie.archi.proprio.ArcPropertiesEmitGraft;
 import org.artec.archi.console.ArcConsoleFilter;
 import org.architectonie.archi.views.console.ArcConsoleFilterBar;
@@ -23,6 +24,8 @@ import org.eclipse.jface.viewers.ViewerFilter;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.layout.RowLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
@@ -34,10 +37,13 @@ import org.eclipse.ui.IPartListener;
 import org.eclipse.ui.IWorkbenchPart;
 import org.eclipse.ui.part.ViewPart;
 
+import org.soe.tasking.Task;
+
 import com.archimatetool.editor.diagram.IArchimateDiagramEditor;
 import com.archimatetool.editor.model.commands.EObjectFeatureCommand;
 import com.archimatetool.editor.ui.IArchiImages;
 import com.archimatetool.editor.views.tree.ITreeModelView;
+import com.archimatetool.model.IArchimateConcept;
 import com.archimatetool.model.IArchimateFactory;
 import com.archimatetool.model.IArchimateModelObject;
 import com.archimatetool.model.IArchimatePackage;
@@ -70,10 +76,16 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 
 	private ArcConsolePalette consolePalette;
 	private ArcConsoleFilterBar filterBar;
+	/** Lot 4G.2 — barre de toggles d'aspect (filtre de vue). */
+	private Button allAspectButton;
+	private final java.util.Map<ArtecAspectDefinition, Button> aspectToggleButtons =
+			new java.util.EnumMap<>(ArtecAspectDefinition.class);
 	private TableViewer propsViewer;
 	private Label status;
 	private volatile IArchimateModelObject currentObject;
 	private volatile String currentFilter = "";
+	/** Lot 4G.2 — aspect sélectionné pour le filtrage de vue (null = "Tous"). */
+	private volatile ArtecAspectDefinition currentAspectFilter = null;
 	private final java.util.Map<IWorkbenchPart, SourceRegistration> sourceRegistrations =
 			new java.util.concurrent.ConcurrentHashMap<>();
 	private final java.util.Map<SelectionSource, org.eclipse.jface.action.Action> selectionToggles =
@@ -104,6 +116,24 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 				(ArcConsoleFilterBar.FilterListener) f -> applyFilter(f),
 				"Filtrer les propriétés : termes séparés par espaces (AND) — ↑/↓ = historique — Entrée = filtrer — #FEAT_024");
 		filterBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+		// Lot 4G.2 : barre de toggles d'aspect — FILTRE DE VUE (ne modifie pas le modèle).
+		// Mono-sélection + "Tous". Les aspects actifs sur l'entité sont indiqués dans le status.
+		Composite aspectBar = new Composite(parent, SWT.NONE);
+		aspectBar.setLayout(new RowLayout(SWT.HORIZONTAL));
+		aspectBar.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		allAspectButton = new Button(aspectBar, SWT.TOGGLE);
+		allAspectButton.setText("Tous");
+		allAspectButton.setToolTipText("Toutes les properties (aucun filtre d'aspect)");
+		allAspectButton.setSelection(true);
+		allAspectButton.addListener(SWT.Selection, e -> applyAspectFilter(null));
+		for (ArtecAspectDefinition aspect : ArtecAspectDefinition.values()) {
+			Button b = new Button(aspectBar, SWT.TOGGLE);
+			b.setText(aspect.toggleLabel());
+			b.setToolTipText(aspect.getSignification() + " — filtrer les properties de cet aspect");
+			b.addListener(SWT.Selection, ev -> applyAspectFilter(aspect));
+			aspectToggleButtons.put(aspect, b);
+		}
 
 		// Ligne : table des propriétés à GAUCHE, toolbox VERTICALE à DROITE (fidèle à la
 		// Properties d'origine : petits icônes + toutes les fonctions, SAUF la sélection de
@@ -203,6 +233,10 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 			public boolean select(Viewer viewer, Object parentElement, Object element) {
 				if (!(element instanceof IProperty p)) {
 					return true;
+				}
+				// Lot 4G.2 : filtre par aspect (vue) AVANT le filtre texte.
+				if (!matchesAspectFilter(p.getKey(), currentAspectFilter)) {
+					return false;
 				}
 				String f = currentFilter.trim();
 				if (f.isEmpty()) {
@@ -522,8 +556,11 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 							});
 						}
 					} else {
+						// Lot 4F-A2 : saisie flexible @task.Completion — persister la forme canonique "X%".
+						Object toPersist = canonicalCompletionValue(p.getKey(),
+								value == null ? null : value.toString());
 						executeCommand(new EObjectFeatureCommand("Set Property Value", p,
-								IArchimatePackage.Literals.PROPERTY__VALUE, value));
+								IArchimatePackage.Literals.PROPERTY__VALUE, toPersist));
 					}
 				}
 			});
@@ -795,6 +832,26 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	 * barre de filtre et l'éditeur de cellule (@property, ${var}, opérateurs, parenthèses…).
 	 * Pas d'owner draw texte => aucun chevauchement d'affichage.
 	 */
+	/**
+	 * Lot 4G.2 — Mono-sélection du filtre d'aspect : que devient le filtre quand on clique
+	 * un aspect ? Re-cliquer l'aspect actif ramène à "Tous" (null). Statique et pure.
+	 */
+	static ArtecAspectDefinition nextAspectFilter(ArtecAspectDefinition current,
+			ArtecAspectDefinition clicked) {
+		if (clicked == null) {
+			return null; // "Tous"
+		}
+		return (current == clicked) ? null : clicked;
+	}
+
+	/**
+	 * Lot 4G.2 — La property passe-t-elle le filtre d'aspect ? (null = "Tous" → true).
+	 * Statique et pure : cœur du filtrage, testable headless.
+	 */
+	static boolean matchesAspectFilter(String propertyKey, ArtecAspectDefinition aspect) {
+		return aspect == null || aspect.ownsProperty(propertyKey);
+	}
+
 	private void applyCellColors() {
 		Table table = propsViewer.getTable();
 		if (table.isDisposed()) {
@@ -808,9 +865,39 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		}
 	}
 
+	/**
+	 * Lot 4F-A2 — Forme canonique à persister pour une saisie de @task.Completion
+	 * ("27", "27%", "0.27" → "27%"), sinon la saisie brute inchangée.
+	 * Statique et pure : testable headless.
+	 */
+	static String canonicalCompletionValue(String key, String rawValue) {
+		if (Task.PROPERTY_COMPLETION.equals(key)) {
+			String normalized = ArcCompletionParser.normalize(rawValue);
+			if (normalized != null) {
+				return normalized;
+			}
+		}
+		return rawValue;
+	}
+
+	/**
+	 * Lot 4F-A3 — true si la cellule Value d'une propriété @task.Completion porte une
+	 * valeur reconnue comme pourcentage (→ confirmation verte). Statique et pure : testable headless.
+	 */
+	static boolean isCompletionPercentValue(String key, String value) {
+		return Task.PROPERTY_COMPLETION.equals(key) && ArcCompletionParser.isPercentage(value);
+	}
+
 	private void applyCellColor(TableItem item, int col, String text) {
 		if (text == null || text.isEmpty()) {
 			item.setForeground(col, null);
+			item.setFont(col, null);
+			return;
+		}
+		// Lot 4F-A3 : confirmation verte — @task.Completion reconnu comme pourcentage.
+		if (col == 1 && item.getData() instanceof IProperty prop
+				&& isCompletionPercentValue(prop.getKey(), text)) {
+			item.setForeground(col, consolePalette.completionOkFg);
 			item.setFont(col, null);
 			return;
 		}
@@ -833,6 +920,45 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		item.setFont(col, (best.fontStyle & SWT.BOLD) != 0 ? boldFont : null);
 	}
 
+	/** Lot 4G.2 — Applique le filtre d'aspect (clic sur un toggle). Vue uniquement : ne modifie pas le modèle. */
+	void applyAspectFilter(ArtecAspectDefinition clicked) {
+		currentAspectFilter = nextAspectFilter(currentAspectFilter, clicked);
+		refreshAspectToggleVisual();
+		applyFilter(currentFilter); // refresh + colors + status (inclut les aspects actifs)
+	}
+
+	/** Lot 4G.2 — Reflète currentAspectFilter sur l'état enfoncé des toggles (mono-sélection). */
+	private void refreshAspectToggleVisual() {
+		if (allAspectButton != null && !allAspectButton.isDisposed()) {
+			allAspectButton.setSelection(currentAspectFilter == null);
+		}
+		for (java.util.Map.Entry<ArtecAspectDefinition, Button> entry : aspectToggleButtons.entrySet()) {
+			Button b = entry.getValue();
+			if (b != null && !b.isDisposed()) {
+				b.setSelection(entry.getKey() == currentAspectFilter);
+			}
+		}
+	}
+
+	/** Lot 4G.2 — Texte des aspects actifs sur l'entité courante (distinguabilité), pour le status. */
+	private String activeAspectsText() {
+		if (currentObject instanceof IArchimateConcept concept) {
+			List<ArtecAspectDefinition> actives = ArtecAspectDefinition.activeAspectsOn(concept);
+			if (actives.isEmpty()) {
+				return "";
+			}
+			StringBuilder sb = new StringBuilder(" | Aspects actifs : ");
+			for (int i = 0; i < actives.size(); i++) {
+				if (i > 0) {
+					sb.append(", ");
+				}
+				sb.append(actives.get(i).toggleLabel());
+			}
+			return sb.toString();
+		}
+		return "";
+	}
+
 	/** Applique le filtre saisi sur les lignes de la table. */
 	private void applyFilter(String filter) {
 		currentFilter = filter == null ? "" : filter;
@@ -840,7 +966,8 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		applyCellColors();
 		int total = currentObject instanceof IProperties p ? p.getProperties().size() : 0;
 		status.setText("Filtre '" + currentFilter + "' — " + total + " propriété(s) sur « "
-				+ (currentObject == null ? "?" : currentObject.getName()) + "» (#FEAT_024)");
+				+ (currentObject == null ? "?" : currentObject.getName()) + "» (#FEAT_024)"
+				+ activeAspectsText());
 	}
 
 	/** Recharge les propriétés depuis l'entité courante sans republier la sélection. */

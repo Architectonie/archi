@@ -1,5 +1,8 @@
 package org.artec.activators;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
@@ -15,17 +18,18 @@ import org.artec.doma.arcon.base.ArcLightArcOnGenericArchified;
  * (instance de {@link ArcLightArcOnGenericArchified}), sous
  * {@code (@@) Vince Extension > Local > Local Aspects}.
  *
- * <p>Éligible uniquement si le concept sélectionné est adapté
- * ({@link ArcGenericArchifieds#isAdapted(IArchimateElement)}) : le menu n'apparaît
- * donc que pour les entités gérées par un Control générique.
+ * <p>Le menu est produit si au moins un aspect actif déclare des
+ * attribute-properties default-valued et si un Control d'édition est associé à
+ * cet aspect, y compris pour un legacy porté par ses propriétés sans profil.
+ * Les aspects sans mappings de défauts ne reçoivent pas de sous-menu inopérant.
  *
  * <p>Arborescence produite sous {@code Local Aspects} :
  * <pre>
  * Local Aspects
- * ├── ..default-valued properties..        ← en entête, général (tous les aspects)
+ * ├── ..default-valued properties..        ← en entête, aspects actifs uniquement
  * │   ├── Clean default-valued properties
  * │   └── Complete with default properties
- * ├── @ X @  (par aspect actif, ex. "@ Risk @", "@ ADR @", label {@link ArcAspectMenus})
+ * ├── as @ X @  (par aspect actif avec defaults, ex. "as @ Risk @", "as @ ADR @")
  * │   └── ..default-valued properties..    ← scopé à l'aspect
  * │       ├── Clean default-valued properties
  * │       └── Complete with default properties
@@ -49,30 +53,54 @@ public class ArcGenericAspectMenu {
 	private ArcGenericAspectMenu() {
 	}
 
+	@FunctionalInterface
+	private interface PropertyEdition {
+		int run();
+	}
+
 	/**
-	 * Remplit (id-stable, sans doublon) un sous-menu « ..default-valued properties.. »
-	 * avec les deux actions clean/complete :
-	 * <ul>
-	 *   <li>{@code aspectPrefix = null} → variante générale (tous les aspects), placée
-	 *       en entête de "Local Aspects" avec l'id {@link ArcAspectMenus#DEFAULT_VALUED_PROPERTIES_MENU_ID} ;</li>
-	 *   <li>{@code aspectPrefix = "adr"} → variante scopée, placée dans le menu d'actions
-	 *       de l'aspect avec l'id {@link ArcAspectMenus#defaultValuedPropertiesMenuId(String)}.</li>
-	 * </ul>
+	 * Remplit (id-stable, sans doublon) le sous-menu Clean/Complete d'un aspect.
 	 *
-	 * @param parent le menu parent (Local Aspects, ou le menu "@ X @" de l'aspect)
+	 * @param parent le menu "as @ X @" de l'aspect, ou un parent pour un appel legacy
 	 * @param menuId l'id stable du sous-menu à créer/trouver
 	 * @param element l'élément Archi sélectionné
-	 * @param aspectPrefix le préfixe d'aspect ciblé, ou null pour tous les aspects
+	 * @param aspectPrefix le préfixe ciblé ; null conserve l'opération legacy sur
+	 *        tous les mappings, mais n'est plus utilisé par le menu parent générique
 	 */
 	public static void fillDefaultValuedPropertiesMenu(IMenuManager parent, String menuId,
 			IArchimateElement element, String aspectPrefix) {
-		MenuManager propsMenu = ArcAspectMenus.ensureDefaultValuedPropertiesMenu(parent, menuId);
+		if (aspectPrefix != null
+				&& !ArcGenericArchifieds.hasDefaultValuedProperties(element, aspectPrefix)) {
+			return; // aucun sous-menu visible dont les actions retourneraient -1
+		}
 		String scope = aspectPrefix == null ? "all" : aspectPrefix;
+		fillDefaultValuedActions(parent, menuId, scope, element,
+				() -> ArcGenericArchifieds.cleanDefaultValuedProperties(element, aspectPrefix),
+				() -> ArcGenericArchifieds.completeWithDefaultProperties(element, aspectPrefix));
+	}
+
+	/**
+	 * Remplit le sous-menu agrégé du parent pour une liste figée d'aspects actifs.
+	 * Les actions itèrent sur chaque préfixe au lieu d'appeler l'opération legacy
+	 * {@code null} sur tous les mappings, ce qui exclut les aspects inactifs et
+	 * les clés d'identité {@code @natural.*}.
+	 */
+	public static void fillAggregatedDefaultValuedPropertiesMenu(IMenuManager parent, String menuId,
+			IArchimateElement element, Collection<String> aspectPrefixes) {
+		List<String> scopes = aspectPrefixes == null ? List.of() : List.copyOf(aspectPrefixes);
+		fillDefaultValuedActions(parent, menuId, "all", element,
+				() -> ArcGenericArchifieds.cleanDefaultValuedPropertiesForAspects(element, scopes),
+				() -> ArcGenericArchifieds.completeWithDefaultPropertiesForAspects(element, scopes));
+	}
+
+	private static void fillDefaultValuedActions(IMenuManager parent, String menuId, String scope,
+			IArchimateElement element, PropertyEdition cleanEdition, PropertyEdition completeEdition) {
+		MenuManager propsMenu = ArcAspectMenus.ensureDefaultValuedPropertiesMenu(parent, menuId);
 		if (!hasItemWithId(propsMenu, "action.clean." + scope)) {
 			Action clean = new Action(LABEL_CLEAN) {
 				@Override
 				public void run() {
-					int removed = ArcGenericArchifieds.cleanDefaultValuedProperties(element, aspectPrefix);
+					int removed = cleanEdition.run();
 					System.out.println("[GenericAspects] clean " + scope + " sur " + element.getName()
 							+ " : " + removed + " propriété(s) supprimée(s)");
 				}
@@ -84,7 +112,7 @@ public class ArcGenericAspectMenu {
 			Action complete = new Action(LABEL_COMPLETE) {
 				@Override
 				public void run() {
-					int added = ArcGenericArchifieds.completeWithDefaultProperties(element, aspectPrefix);
+					int added = completeEdition.run();
 					System.out.println("[GenericAspects] complete " + scope + " sur " + element.getName()
 							+ " : " + added + " propriété(s) ajoutée(s)");
 				}
@@ -105,25 +133,29 @@ public class ArcGenericAspectMenu {
 	}
 
 	/**
-	 * Remplit le sous-menu "Local Aspects" pour le concept sélectionné, si adapté.
+	 * Remplit le sous-menu "Local Aspects" pour les aspects actifs avec defaults.
 	 *
 	 * @param localAspectsMenu le menu "Local Aspects" parent
 	 * @param selectedConcept le concept sélectionné (élément Archi)
 	 */
 	public static void fill(IMenuManager localAspectsMenu, IArchimateConcept selectedConcept) {
-		if (!(selectedConcept instanceof IArchimateElement element)
-				|| !ArcGenericArchifieds.isAdapted(element)) {
-			return; // menu actif uniquement pour les entités ArcLightArcOnGenericArchified
+		if (!(selectedConcept instanceof IArchimateElement element)) {
+			return;
 		}
 
-		// En entête de "Local Aspects" : sous-menu général « ..default-valued properties.. »
-		// (clean/complete sur tous les aspects de l'entité).
-		fillDefaultValuedPropertiesMenu(localAspectsMenu,
-				ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID, element, null);
+		List<String> aspects = ArcGenericArchifieds.activeAspectPrefixes(element).stream()
+				.filter(aspect -> ArcGenericArchifieds.hasDefaultValuedProperties(element, aspect))
+				.toList();
+		if (aspects.isEmpty()) {
+			return;
+		}
 
-		// Par aspect actif : sous-menu « ..default-valued properties.. » scopé, dans le
-		// menu d'actions partagé "@ X @" (créé/trouvé via le registre).
-		for (String aspect : ArcGenericArchifieds.activeAspectPrefixes(element)) {
+		// En entête : Clean/Complete agrégés sur les aspects actifs uniquement.
+		fillAggregatedDefaultValuedPropertiesMenu(localAspectsMenu,
+				ArcAspectMenus.DEFAULT_VALUED_PROPERTIES_MENU_ID, element, aspects);
+
+		// Par aspect actif avec defaults : sous-menu scopé dans le menu partagé "as @ X @".
+		for (String aspect : aspects) {
 			MenuManager aspectMenu = ArcAspectMenus.ensureAspectMenu(localAspectsMenu, aspect);
 			fillDefaultValuedPropertiesMenu(aspectMenu,
 					ArcAspectMenus.defaultValuedPropertiesMenuId(aspect), element, aspect);

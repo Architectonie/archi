@@ -47,7 +47,7 @@ public class ArcRiskAspectMenu {
 	 *   <li>si l'aspect n'est pas encore conféré : action "Conférer l'aspect Riskable"
 	 *       dans le menu <b>activateur</b> "as Riskable ..." ;</li>
 	 *   <li>si l'aspect est conféré : actions de projection dans le menu <b>d'actions</b>
-	 *       partagé "@ Risk @" (créé par {@link ArcGenericAspectMenu} pour les entités
+	 *       partagé "as @ Risk @" (créé par {@link ArcGenericAspectMenu} pour les entités
 	 *       adaptées, ou créé ici).</li>
 	 * </ul>
 	 * Éligible uniquement si le concept sélectionné est éligible (IConstraint pour l'instant).
@@ -84,11 +84,11 @@ public class ArcRiskAspectMenu {
 				}
 			});
 		} else {
-			// Aspect conféré : actions sous le menu d'actions PARTAGÉ "@ Risk @"
+			// Aspect conféré : actions sous le menu d'actions PARTAGÉ "as @ Risk @"
 			// (créé par ArcGenericAspectMenu pour les entités adaptées, ou créé ici) :
 			// un seul menu d'actions par aspect, via le registre ArcAspectMenus.
 			MenuManager riskMenu = ArcAspectMenus.ensureAspectMenu(localAspectsMenu, "risk",
-					IArcRiskable.ASPECT_MENU_LABEL); // "@ Risk @", libellé porté par l'interface d'aspect
+					IArcRiskable.ASPECT_MENU_LABEL); // "as @ Risk @", libellé porté par l'interface d'aspect
 			// Sous-menu « ..default-valued properties.. » scopé @risk.* (clean/complete),
 			// id-stable : aucun doublon si ArcGenericAspectMenu l'a déjà rempli.
 			ArcGenericAspectMenu.fillDefaultValuedPropertiesMenu(riskMenu,
@@ -135,7 +135,7 @@ public class ArcRiskAspectMenu {
 
 	/**
 	 * Variante pour un Diagram complet (aucun concept sélectionné) : ajoute le menu
-	 * d'actions "@ Risk @" dans "Local Aspects" avec directement l'action
+	 * d'actions "as @ Risk @" dans "Local Aspects" avec directement l'action
 	 * "Projection of All Risks" sur le modèle actif.
 	 */
 	public static void fillForDiagram(IMenuManager localAspectsMenu, IArchimateModel model) {
@@ -147,7 +147,7 @@ public class ArcRiskAspectMenu {
 		System.out.println("[RiskMenu] fillForDiagram() modèle=" + model.getName());
 
 		MenuManager riskMenu = ArcAspectMenus.ensureAspectMenu(localAspectsMenu, "risk",
-				IArcRiskable.ASPECT_MENU_LABEL); // "@ Risk @", libellé porté par l'interface d'aspect
+				IArcRiskable.ASPECT_MENU_LABEL); // "as @ Risk @", libellé porté par l'interface d'aspect
 
 		riskMenu.add(new Action("Projection of All Risks") {
 			@Override

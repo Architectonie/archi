@@ -13,8 +13,8 @@ public interface IArcResourceSimplObservable extends IArcResourceAble {
     /** Nom court de l'aspect, porté par l'interface, utilisé pour le menu activateur "as Observable ...". */
     public static final String  ASPECT_NAME = "Observable";
 
-    /** Libellé du menu d'actions de l'aspect, porté par l'interface : "@ Observable @". */
-    public static final String  ASPECT_SIMPLE_OBSERVABLE = "@ Observable @";
+    /** Libellé du menu d'actions de l'aspect, porté par l'interface : "as @ Observable @". */
+    public static final String  ASPECT_SIMPLE_OBSERVABLE = "as @ Observable @";
 
     /** Préfixe des clés de properties de l'aspect (marqueur "@obs", ex. "@obs.uri"). */
     public static final String  ASPECT_OBS_PREFIX = "@obs";

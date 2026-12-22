@@ -5,6 +5,12 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
+
+import org.iridium.proc.java.executor.IridExecutorManager;
+import org.iridium.proc.java.executor.obs.ExecutionLogger;
+import org.iridium.proc.java.executor.obs.ExecutionMetrics;
+import org.iridium.proc.java.executor.obs.ExecutionMode;
 
 import jdk.jshell.JShell;
 import jdk.jshell.Snippet;
@@ -50,6 +56,67 @@ public final class JShellEvolvEngine {
     private volatile Throwable startFailure;
     private String snippetClasspath;
 
+    /** Lot 4I — logger slf4j standard (compatible tout binding) pour l'instrumentation Iridium. */
+    private static final org.slf4j.Logger IRIDIUM_LOG =
+            org.slf4j.LoggerFactory.getLogger("JShell-Evolv.Iridium");
+
+    // Lot 4I — exécuteur Iridium MONO-THREAD dédié : sérialise les eval JShell (JShell n'est
+    // pas thread-safe) tout en instrumentant l'exécution (métriques + logs via submit()).
+    // R1 (revue) : volatile — écrits dans start() après la publication de jshell.
+    private volatile IridExecutorManager iridiumExecutor;
+    private volatile ExecutionMetrics iridiumMetrics;
+
+    /** Lot 4I — Initialise l'exécuteur Iridium mono-thread dédié (idempotent, robuste). */
+    private void ensureIridiumExecutor() {
+        if (iridiumExecutor != null) {
+            return;
+        }
+        try {
+            ExecutionMetrics metrics = new ExecutionMetrics(ExecutionMode.THREAD_POOL.name());
+            // Logger slf4j-safe : LogbackExecutionLogger caste SLF4J en ch.qos.logback.classic.Logger
+            // et plante (ClassCastException) si le binding SLF4J n'est pas logback (ex. Jetty).
+            // L'API slf4j standard fonctionne avec n'importe quel binding.
+            ExecutionLogger execLogger = new ExecutionLogger() {
+                @Override
+                public void logMetrics(ExecutionMetrics m) {
+                    IRIDIUM_LOG.info("JShell eval metrics: active={}, completed={}, failed={}, totalMs={}",
+                            m.getActiveTasks(), m.getCompletedTasks(), m.getFailedTasks(), m.getTotalExecutionTime());
+                }
+
+                @Override
+                public void logError(String msg, Throwable t) {
+                    IRIDIUM_LOG.error("JShell eval error: " + msg, t);
+                }
+            };
+            iridiumExecutor = IridExecutorManager.newSingleThreadExecutor("JShell-Evolv", metrics, execLogger);
+            iridiumMetrics = metrics;
+        } catch (Throwable t) {
+            // Robustesse : si Iridium échoue, on continue sans (repli direct dans eval).
+            // R6 (revue) : ne PAS écrire startFailure — un échec Iridium n'est pas un échec de
+            // démarrage JShell (start() retourne true et le moteur reste utilisable en repli).
+            IRIDIUM_LOG.warn("Iridium non initialisé, repli direct pour eval : {}", t.toString());
+            iridiumExecutor = null;
+            iridiumMetrics = null;
+        }
+    }
+
+    /**
+     * Lot 4I — instantané des métriques Iridium de l'exécuteur JShell (supervision / tests).
+     * Preuve que les eval passent bien par Iridium : {@code completed} croît à chaque eval.
+     */
+    public String iridiumMetricsSnapshot() {
+        ExecutionMetrics m = iridiumMetrics;
+        if (m == null) {
+            return "[Iridium non initialisé — repli direct]";
+        }
+        try {
+            return "active=" + m.getActiveTasks() + ", completed=" + m.getCompletedTasks()
+                    + ", failed=" + m.getFailedTasks() + ", totalTimeMs=" + m.getTotalExecutionTime();
+        } catch (Throwable t) {
+            return "[métriques indisponibles : " + t + "]";
+        }
+    }
+
     /**
      * Démarre le JShell embarqué sans classpath explicite (snippet sees JDK only).
      *
@@ -82,6 +149,7 @@ public final class JShellEvolvEngine {
                 builder.compilerOptions("-classpath", snippetClasspath);
             }
             jshell = builder.build();
+            ensureIridiumExecutor(); // Lot 4I : exécuteur Iridium mono-thread dédié
             return true;
         } catch (Throwable t) {
             startFailure = t;
@@ -103,6 +171,15 @@ public final class JShellEvolvEngine {
     /**
      * Évalue du code Java dans le JShell embarqué.
      *
+     * <p>Lot 4I (corrigé revue) — l'évaluation est soumise à l'exécuteur Iridium <b>mono-thread</b>
+     * dédié (instrumentation métriques+logs assurée par {@code submit()} lui-même). Le comportement
+     * reste <b>synchrone</b> ({@code future.get()}).</p>
+     *
+     * <p><b>B2 (revue)</b> : {@code synchronized} conservé — il garantit l'exclusion mutuelle avec
+     * {@code runCommand}/{@code drainConsoleOutput}/{@code close} (tous synchronisés), donc pas
+     * d'accès concurrent à JShell (non thread-safe). <b>B3</b> : {@code close()} (synchronized)
+     * attend ainsi naturellement la fin de l'eval en cours.</p>
+     *
      * @return les événements (snippet events) ; liste vide en cas d'erreur interne.
      */
     public synchronized List<SnippetEvent> eval(String code) {
@@ -110,8 +187,24 @@ public final class JShellEvolvEngine {
         if (js == null || code == null || code.isBlank()) {
             return List.of();
         }
+        IridExecutorManager exec = iridiumExecutor;
+        if (exec == null) {
+            // Repli direct (sérialisé par le présent verrou) si Iridium absent.
+            try {
+                return js.eval(code);
+            } catch (Throwable t) {
+                return List.of();
+            }
+        }
         try {
-            return js.eval(code);
+            // B1 (revue 4I) : submit() instrumente DÉJÀ le callable en interne (mêmes metrics/logger
+            // passés à newSingleThreadExecutor) — ne PAS re-wrapper via InstrumentedTask, sinon
+            // double comptage des métriques (1 eval comptait completed=2).
+            Callable<List<SnippetEvent>> callable = () -> js.eval(code);
+            return exec.submit(callable).get();
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt(); // R4 (revue) : restaurer le flag d'interruption
+            return List.of();
         } catch (Throwable t) {
             return List.of();
         }
@@ -320,6 +413,20 @@ public final class JShellEvolvEngine {
                 js.close();
             } catch (Throwable ignored) {
                 // rollback-safe : jamais propager
+            }
+        }
+        // Lot 4I : arrêt de l'exécuteur Iridium dédié (évite une fuite de thread).
+        // B3 (revue) : close() étant synchronized, il ne s'exécute qu'après la fin de l'eval en
+        // cours (qui détient le même verrou) — le snippet n'est plus interrompu à mi-exécution.
+        // awaitTermination confirme que le thread Iridium a bien terminé.
+        IridExecutorManager exec = iridiumExecutor;
+        iridiumExecutor = null;
+        iridiumMetrics = null;
+        if (exec != null) {
+            try {
+                exec.shutdown();
+                exec.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Throwable ignored) {
             }
         }
     }

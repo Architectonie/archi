@@ -2,6 +2,8 @@ package org.architectonie.archi.views;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -88,15 +90,61 @@ public class SimpleListenerView extends ViewPart implements IArtecViewPart {
 		ExaPythonMain.main(null);
 	}
 
+	private static final DateTimeFormatter LOG_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
+
+	/** Lot 4H.1 (R2) — détecte une ligne déjà horodatée à la source (early lines) pour ne pas re-préfixer. */
+	private static final java.util.regex.Pattern ALREADY_TIMESTAMPED =
+			java.util.regex.Pattern.compile("^\\d{2}:\\d{2}:\\d{2} ");
+
+	/**
+	 * Lot 4H — Préfixe un bloc de log avec l'heure {@code HH:mm:ss} ; les lignes de
+	 * continuation (après un {@code \n} ou {@code \r\n}) sont indentées du MÊME espace pour
+	 * aligner le texte sous le message (pas sous l'heure). Statique et pure : testable headless.
+	 *
+	 * <p>Lot 4H.1 (revue) : gère {@code \r\n} Windows (R3) ; {@code time} ne doit pas être null
+	 * (contrat documenté — NPE sinon, jamais appelé ainsi en pratique).</p>
+	 *
+	 * @param block le message (peut contenir des {@code \n}/{@code \r\n} pour un multi-lignes)
+	 * @param time  l'heure de réception (non null)
+	 * @return le bloc préfixé, ou null si block est null
+	 */
+	static String prefixWithTimestamp(String block, LocalTime time) {
+		if (block == null) {
+			return null;
+		}
+		String prefix = LOG_TIME_FORMAT.format(time) + " ";
+		String indent = " ".repeat(prefix.length());
+		// R3 : split sur \n ou \r\n (Windows) — le \r est consommé par le split.
+		String[] parts = block.split("\\r?\\n", -1);
+		StringBuilder sb = new StringBuilder(prefix).append(parts[0]);
+		for (int i = 1; i < parts.length; i++) {
+			sb.append('\n');
+			if (!parts[i].isEmpty()) {
+				sb.append(indent).append(parts[i]);
+			}
+		}
+		return sb.toString();
+	}
+
 	/** Ajoute une ligne au buffer ; ne l'affiche que si elle passe le filtre courant. */
 	private void onLine(String line) {
-		allLines.add(line);
-		if (ArcConsoleFilter.matches(line, currentFilter)) {
+		// R4 (revue 4H.1) : ignorer null (ex. logToView(null)) plutôt que stocker/afficher « null ».
+		if (line == null) {
+			return;
+		}
+		// Lot 4H : préfixe heure HH:mm:ss + indent des lignes de continuation (blocs préservés).
+		// R2 (4H.1) : les early lines sont déjà horodatées à l'ÉMISSION par ArcPluginLogger —
+		// on ne les re-horodate pas (sinon elles prendraient l'heure d'ouverture de la vue).
+		String timestamped = ALREADY_TIMESTAMPED.matcher(line).find()
+				? line
+				: prefixWithTimestamp(line, LocalTime.now());
+		allLines.add(timestamped);
+		if (ArcConsoleFilter.matches(timestamped, currentFilter)) {
 			Display display = Display.getDefault();
 			if (display != null && !display.isDisposed()) {
 				display.asyncExec(() -> {
 					if (text != null && !text.isDisposed()) {
-						text.append(line + "\n");
+						text.append(timestamped + "\n");
 					}
 				});
 			}

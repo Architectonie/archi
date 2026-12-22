@@ -7,6 +7,7 @@ import org.artec.activators.ArcPluginLogger;
 import org.artec.doma.arcon.aaa.one.ArcTaskEvent;
 import org.artec.doma.arcon.aspects.base.taskable.ArcJourney;
 import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
+import org.artec.doma.arcon.aspects.base.taskable.ArcTaskEventControl;
 import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.base.ArcArchimateModelUtils;
 import org.eclipse.jface.action.Action;
@@ -101,6 +102,8 @@ public class ArcControllerOfTask {
 		if (concept instanceof ArcTaskEvent
 				|| IArcTaskAble.hasProfile(concept, IArcTaskAble.PROFILE_ARC_TASK_EVENT)) {
 			if (dmac instanceof IDiagramModelArchimateObject dmo) {
+				// Lot 4F : TaskEvent hérite du label Expression de Task (conditionnel dynamique).
+				ArcTaskEventControl.forceLabelExpression(dmo);
 				dmo.setFillColor("#A55BF0");
 				dmo.setLineColor("#441A6E");
 				dmo.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);

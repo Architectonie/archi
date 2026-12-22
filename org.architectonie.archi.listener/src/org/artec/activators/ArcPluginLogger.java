@@ -17,6 +17,19 @@ public class ArcPluginLogger {
             java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static boolean teeInstalled;
 
+    /** Lot 4H.1 (R2) — format d'horodatage des early lines, capturé à l'ÉMISSION. */
+    private static final java.time.format.DateTimeFormatter EARLY_TIME_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss");
+
+    /**
+     * Lot 4H.1 (R2) — historise une early line en la préfixant de l'heure d'ÉMISSION
+     * (et non de l'ouverture de la vue, qui rendrait les horodatages trompeurs).
+     * La vue détecte ce préfixe et ne re-horodate pas (voir SimpleListenerView).
+     */
+    private static void addEarlyLine(String line) {
+        earlyLines.add(EARLY_TIME_FORMAT.format(java.time.LocalTime.now()) + " " + line);
+    }
+
     /**
      * Installe un tee sur System.out/System.err : chaque ligne est à la fois écrite sur le flux
      * d'origine (console Eclipse) ET historisée dans {@link #earlyLines}. Appelé au tout début
@@ -56,7 +69,7 @@ public class ArcPluginLogger {
             target.write(b);
             char c = (char) b;
             if (c == '\n') {
-                earlyLines.add(line.toString());
+                addEarlyLine(line.toString());
                 line.setLength(0);
             } else {
                 line.append(c);
@@ -69,7 +82,7 @@ public class ArcPluginLogger {
             for (int i = off; i < off + len; i++) {
                 char c = (char) b[i];
                 if (c == '\n') {
-                    earlyLines.add(line.toString());
+                    addEarlyLine(line.toString());
                     line.setLength(0);
                 } else {
                     line.append(c);
@@ -91,7 +104,7 @@ public class ArcPluginLogger {
      * logger commons-logging dont le flux System.err peut avoir été capturé avant la redirection.
      */
     public static void logToView(String msg) {
-        earlyLines.add(msg); // historisé même si Logger - Artec n'est pas encore ouvert
+        addEarlyLine(msg); // historisé même si Logger - Artec n'est pas encore ouvert
         java.util.function.Consumer<String> sink = viewSink;
         if (sink != null) {
             sink.accept(msg);

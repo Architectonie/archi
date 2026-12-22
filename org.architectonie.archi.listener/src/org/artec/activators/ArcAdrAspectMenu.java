@@ -29,8 +29,8 @@ import org.soe.adr.AdrMarkdown;
  *   <li>"Conférer l'aspect ADR" (menu activateur "as ADR ...") — pose le profil
  *       arc.ArcADR + marqueur via {@link ArcAdrAspect#conferAspect} ;</li>
  *   <li>sous-menu « ..default-valued properties.. » (clean/complete scopés @adr.*) dans
- *       le menu d'actions "@ ADR @", comme pour "@ Risk @" ;</li>
- *   <li>"Export ADR as markdown" (menu d'actions "@ ADR @") — rend l'ADR en markdown
+ *       le menu d'actions "as @ ADR @", comme pour "as @ Risk @" ;</li>
+ *   <li>"Export ADR as markdown" (menu d'actions "as @ ADR @") — rend l'ADR en markdown
  *       ({@link AdrMarkdown}) et le place dans le presse-papiers.</li>
  * </ul>
  */
@@ -72,7 +72,7 @@ public class ArcAdrAspectMenu {
 				}
 			});
 		} else {
-			// Aspect conféré : menu d'actions PARTAGÉ "@ ADR @"
+			// Aspect conféré : menu d'actions PARTAGÉ "as @ ADR @"
 			MenuManager adrMenu = ArcAspectMenus.ensureAspectMenu(localAspectsMenu, "adr",
 					ArcAdrAspect.ASPECT_MENU_LABEL);
 			// Sous-menu « ..default-valued properties.. » scopé @adr.* (clean/complete),

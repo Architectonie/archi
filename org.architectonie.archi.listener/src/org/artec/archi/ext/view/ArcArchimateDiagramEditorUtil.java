@@ -1,9 +1,12 @@
 package org.artec.archi.ext.view;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 import org.apache.commons.logging.Log;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.doma.arcon.ArcFileArterfact;
-import org.artec.doma.arcon.ArcModel;
 import org.artec.doma.arcon.ArcTechnicalProcess;
 import org.artec.doma.arcon.IArcPackage;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
@@ -13,6 +16,8 @@ import org.artec.doma.arcon.aspects.base.taskable.ArcTask;
 import org.artec.doma.arcon.base.abs.IArcImages;
 import org.artec.doma.arcon.entities.ArcFeature;
 import org.artec.editor.diagram.ArcArchiDiagramModelFactory;
+import org.artec.editor.diagram.ArcModelCreationDropTargetListener;
+import org.artec.editor.diagram.ArcModelCreationToolEntry;
 
 import org.artec.view.ArcImageFactory;
 import org.artec.view.ArcVisualIdentity;
@@ -45,6 +50,9 @@ public class ArcArchimateDiagramEditorUtil {
 
 	static Log LOGGER = ArcPluginLogger.getLogger(ArcArchimateDiagramEditorUtil.class);
 
+	private static final Set<GraphicalViewer> DROP_TARGET_VIEWERS =
+			Collections.newSetFromMap(new WeakHashMap<>());
+
 	/**
 	 * Décore la palette de l'éditeur. JAMAIS d'exception propagée : un crash de la palette
 	 * ne doit pas empêcher l'ouverture/la présentation du Diagram.
@@ -54,6 +62,21 @@ public class ArcArchimateDiagramEditorUtil {
 			doAddPalette(editor);
 		} catch (Throwable t) {
 			LOGGER.warn("[Palette] addPalette a échoué (ignoré : la vue reste ouverte) : " + t);
+		}
+	}
+
+	/** Enregistre le drop indépendamment du marqueur de décoration de la palette. */
+	static void registerArcModelDropTarget(GraphicalViewer viewer) {
+		if (viewer == null) {
+			LOGGER.warn("[Palette] Drop ArcModel non enregistré : graphical viewer absent");
+			return;
+		}
+		synchronized (DROP_TARGET_VIEWERS) {
+			if (DROP_TARGET_VIEWERS.contains(viewer)) {
+				return;
+			}
+			viewer.addDropTargetListener(new ArcModelCreationDropTargetListener());
+			DROP_TARGET_VIEWERS.add(viewer);
 		}
 	}
 
@@ -84,6 +107,11 @@ public class ArcArchimateDiagramEditorUtil {
 		}
 		
 		if (editor != null) {
+			try {
+				registerArcModelDropTarget(editor.getGraphicalViewer());
+			} catch (Throwable t) {
+				LOGGER.warn("[Palette] Enregistrement du drop ArcModel a échoué (la palette continue) : " + t);
+			}
 	        // Idempotent : la racine de palette porte le marqueur " (Arc Ext.)" dès la 1re
 	        // décoration (le label du groupe est réécrit plus bas en " (Arc Ext.2)", donc on
 	        // ne peut pas se fier au label du groupe).
@@ -124,12 +152,7 @@ public class ArcArchimateDiagramEditorUtil {
 	        editor.getPaletteRoot().add(arc_group);
 	        arc_group.setLabel(ArcVisualIdentity.EXT_NAME_EXT);
 	        
-	        PaletteEntry entry_Create_ArcModel = new CombinedTemplateCreationEntry(
-	                ArcModel.MSG_CREATE_TOOLTIPS,
-	                ArcModel.MSG_CREATE_TOOLTIPS,
-	                new ArcArchiDiagramModelFactory(IArcPackage.eINSTANCE.getArchimateModel()),
-	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcModel.ICON_ARC),
-	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcModel.ICON_ARC_2X)); 
+	        PaletteEntry entry_Create_ArcModel = new ArcModelCreationToolEntry();
 	        
 	        arc_group.add(entry_Create_ArcModel);
 	        

@@ -3,6 +3,7 @@ package org.artec.doma.arcon.aaa.one;
 
 import org.artec.doma.arcon.IArcAbstractOn;
 import org.artec.doma.arcon.abs.IArcLightOn;
+import org.artec.doma.arcon.aspects.base.taskable.ArcTaskEventControl;
 import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
 import org.artec.doma.arcon.base.ArcLightArcOnArchiElement;
 import org.artec.doma.base.ArcArchiProperties;
@@ -10,6 +11,7 @@ import org.artec.doma.base.ArcArconUtils;
 import org.eclipse.emf.ecore.EClass;
 import org.eclipse.emf.ecore.impl.EClassImpl;
 import org.soe.tasking.ITask;
+import org.soe.tasking.ITaskEvent;
 import org.soe.tasking.Task;
 import org.soe.tasking.TaskEvent;
 
@@ -29,7 +31,7 @@ import com.archimatetool.model.impl.ImplementationEvent;
  * 
  */
 public class ArcTaskEvent extends ImplementationEvent
-		implements IArchimateElement, IArcAbstractOn, ITask, IArcLightOn, IArcTaskAble {
+		implements IArchimateElement, IArcAbstractOn, ITaskEvent, IArcLightOn, IArcTaskAble {
 
 	// Constantes pour les propriétés mappées sur ITask
 
@@ -56,8 +58,9 @@ public class ArcTaskEvent extends ImplementationEvent
 	};
 	private static final String ARC_PRIMARY_PROFILE_NAME = "arc.ArcTaskEvent";
 
-	// Attribut embarqué
+	// Objet historique conservé pour getTask/setTask(ITask), et sa vue spécialisée stable.
 	private ITask task;
+	private ITaskEvent taskEvent;
 
 	@Override
 	protected EClass eStaticClass() {
@@ -89,6 +92,7 @@ public class ArcTaskEvent extends ImplementationEvent
 
 	public void setTask(ITask task) {
 		this.task = task;
+		this.taskEvent = adaptTaskEvent(task);
 		if (task != null) {
 			// Mise à jour des propriétés Archi à partir de la tâche
 			// (contrat ITask à getters String — adapté au plan Task T1/T2, 2026-12-19)
@@ -104,66 +108,172 @@ public class ArcTaskEvent extends ImplementationEvent
 		}
 	}
 
+	/**
+	 * Vue {@link ITaskEvent} de cet élément Archi. Avec une task embarquée, la
+	 * vue est stable et délègue à cette source : directement si elle est déjà une
+	 * {@code ITaskEvent}, via un adaptateur sinon. Sans task embarquée, chaque
+	 * appel retourne un nouvel instantané {@link TaskEvent} detached construit
+	 * depuis les propriétés ; sa mutation n'est pas propagée et son identité ne
+	 * doit pas servir de clé de cache. Le type concret varie selon la source :
+	 * les appelants doivent utiliser le contrat {@code ITaskEvent}, sans cast
+	 * vers {@code TaskEvent}.
+	 *
+	 * <p>Comme dans le comportement historique, les setters de propriétés ne
+	 * remplacent pas une task embarquée : tant que {@code task != null}, les
+	 * getters {@link ITask} lisent cette task. Utiliser {@link #setTask(ITask)} ou
+	 * {@link #setTaskEvent(ITaskEvent)} pour changer de source.
+	 */
+	public ITaskEvent getTaskEvent() {
+		return taskEvent != null ? taskEvent : taskFromProperties();
+	}
+
+	/** Embarque un TaskEvent et synchronise les propriétés Archi comme setTask. */
+	public void setTaskEvent(ITaskEvent taskEvent) {
+		setTask(taskEvent);
+	}
+
+	@Override
+	public boolean hasCadrage() {
+		return getTaskEvent().hasCadrage();
+	}
+
+	/* Adapte sans copie les anciens appelants ITask, en préservant leur polymorphisme. */
+	private static ITaskEvent adaptTaskEvent(ITask source) {
+		if (source == null) {
+			return null;
+		}
+		if (source instanceof ITaskEvent) {
+			return (ITaskEvent) source;
+		}
+		return new ITaskEvent() {
+			@Override
+			public String getLabel() {
+				return source.getLabel();
+			}
+
+			@Override
+			public String getDate() {
+				return source.getDate();
+			}
+
+			@Override
+			public String getCompletion() {
+				return source.getCompletion();
+			}
+
+			@Override
+			public String getWorkPoints() {
+				return source.getWorkPoints();
+			}
+
+			@Override
+			public String getImpactPoints() {
+				return source.getImpactPoints();
+			}
+
+			@Override
+			public String getInterval() {
+				return source.getInterval();
+			}
+
+			@Override
+			public String getProject() {
+				return source.getProject();
+			}
+
+			@Override
+			public String getService() {
+				return source.getService();
+			}
+
+			@Override
+			public String getDetails() {
+				return source.getDetails();
+			}
+
+			@Override
+			public boolean isCompleted() {
+				return source.isCompleted();
+			}
+
+			@Override
+			public String toStringMD() {
+				return source.toStringMD();
+			}
+
+			@Override
+			public String toStringYAML() {
+				return source.toStringYAML();
+			}
+
+			@Override
+			public boolean hasCadrage() {
+				String interval = source.getInterval();
+				return interval != null && !interval.isBlank();
+			}
+		};
+	}
+
 	// Implémentation des méthodes de ITask (contrat à getters String)
 	@Override
 	public boolean isCompleted() {
-		return task != null ? task.isCompleted() : isTaskCompleted();
+		return taskEvent != null ? taskEvent.isCompleted() : isTaskCompleted();
 	}
 
 	@Override
 	public String getDate() {
-		return task != null ? task.getDate() : getTaskDate();
+		return taskEvent != null ? taskEvent.getDate() : getTaskDate();
 	}
 
 	@Override
 	public String getCompletion() {
-		return task != null ? task.getCompletion() : readCompletionProperty();
+		return taskEvent != null ? taskEvent.getCompletion() : readCompletionProperty();
 	}
 
 	@Override
 	public String getWorkPoints() {
-		return task != null ? task.getWorkPoints() : getTaskWorkPoints();
+		return taskEvent != null ? taskEvent.getWorkPoints() : getTaskWorkPoints();
 	}
 
 	@Override
 	public String getImpactPoints() {
-		return task != null ? task.getImpactPoints() : getTaskImpactPoints();
+		return taskEvent != null ? taskEvent.getImpactPoints() : getTaskImpactPoints();
 	}
 
 	@Override
 	public String getInterval() {
-		return task != null ? task.getInterval() : getTaskInterval();
+		return taskEvent != null ? taskEvent.getInterval() : getTaskInterval();
 	}
 
 	@Override
 	public String getProject() {
 		// Note : l'ancienne version lisait par erreur getTaskWorkPoints() ici (bug corrigé).
-		return task != null ? task.getProject() : getTaskProject();
+		return taskEvent != null ? taskEvent.getProject() : getTaskProject();
 	}
 
 	@Override
 	public String getService() {
-		return task != null ? task.getService() : getTaskService();
+		return taskEvent != null ? taskEvent.getService() : getTaskService();
 	}
 
 	@Override
 	public String getLabel() {
-		return task != null ? task.getLabel() : getTaskLabel();
+		return taskEvent != null ? taskEvent.getLabel() : getTaskLabel();
 	}
 
 	@Override
 	public String getDetails() {
-		return task != null ? task.getDetails() : getTaskDetails();
+		return taskEvent != null ? taskEvent.getDetails() : getTaskDetails();
 	}
 
 	@Override
 	public String toStringMD() {
-		return task != null ? task.toStringMD() : taskFromProperties().toStringMD();
+		return taskEvent != null ? taskEvent.toStringMD() : taskFromProperties().toStringMD();
 	}
 
 	@Override
 	public String toStringYAML() {
-		return task != null ? task.toStringYAML() : taskFromProperties().toStringYAML();
+		return taskEvent != null ? taskEvent.toStringYAML() : taskFromProperties().toStringYAML();
 	}
 
 	// Lecture canonical/legacy : les clés exactes sont lues sans arobase-enforcement.
@@ -365,6 +475,11 @@ public class ArcTaskEvent extends ImplementationEvent
 		profile.setName(ARC_PRIMARY_PROFILE_NAME);
 		String conceptType1 = IArchimatePackage.eINSTANCE.getImplementationEvent().getName();
 		profile.setConceptType(conceptType1);
+		// Lot 4D2 : l'ancienne factory palette reste active jusqu'en 4E ; elle doit
+		// déjà déclarer la même icône 16×16 que le nouveau Control.
+		profile.setImagePath(ArcTaskEventControl.ICON_ARC_PROFILE.startsWith("img/")
+				? "images/" + ArcTaskEventControl.ICON_ARC_PROFILE.substring(4)
+				: ArcTaskEventControl.ICON_ARC_PROFILE);
 		return profile;
 	}
 

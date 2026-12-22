@@ -34,6 +34,9 @@ public final class ArcConsoleColorRegistry {
     public static final int TYPE_UNKNOWN_FG = 0xB39DDB;  // Type non reconnu (en construction) : violet clair, non gras
     public static final int UNMATCHED_FG = OPERATOR_FG; // parenthèse non appariée : orange (erreur)
 
+    // --- lot 4F-A3 : confirmation de saisie @task.Completion reconnue comme pourcentage ---
+    public static final int COMPLETION_OK_FG = 0x2E7D32; // vert soutenu (même vert que GREEN_BORDER_FOCUS)
+
     /** Crée une Color SWT depuis une constante hex du registre. */
     public static Color create(Display display, int hex) {
         return new Color(display, (hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF);
