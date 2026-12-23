@@ -1,9 +1,17 @@
 package org.architectonie.archi.views;
 
+import com.archimatetool.model.IArchimateElement;
+import com.archimatetool.model.IArchimateFactory;
+import com.archimatetool.model.IProfile;
+
 /**
  * Lot 4G.2 — Caractérisation headless de la logique pure du filtre d'aspect dans
  * {@link ArcPropertiesView} : mono-sélection ({@code nextAspectFilter}) et appartenance
  * ({@code matchesAspectFilter}). Sans SWT.
+ *
+ * <p>Lot M1 (2026-12-23) : variante {@code matchesAspectFilter} à 3 arguments, scopée par le
+ * concept courant — une spécialisation scopée par profil (Journey) ne filtre ses properties
+ * que sur les entités portant son profil.</p>
  */
 public final class ArcAspectFilterCharacterization {
 
@@ -16,6 +24,7 @@ public final class ArcAspectFilterCharacterization {
     public static void main(String[] args) {
         run("Mono-sélection (nextAspectFilter)", ArcAspectFilterCharacterization::monoSelection);
         run("Appartenance (matchesAspectFilter)", ArcAspectFilterCharacterization::matching);
+        run("Lot M1 — scoping par profil (matchesAspectFilter 3 args)", ArcAspectFilterCharacterization::scopedMatching);
 
         if (failures != 0) {
             throw new AssertionError(failures + " cas en échec sur " + checks + " checks");
@@ -84,6 +93,39 @@ public final class ArcAspectFilterCharacterization {
         check(ArcPropertiesView.matchesAspectFilter("@adr.Title", ArtecAspectDefinition.ADR), "ADR : @adr.Title passe");
         check(!ArcPropertiesView.matchesAspectFilter("@obs.uri", ArtecAspectDefinition.ADR),
                 "ADR : @obs.uri bloqué");
+    }
+
+    /**
+     * Lot M1 — filtrage scopé par le concept courant : l'entrée Journey (spécialisation scopée
+     * par profil) ne laisse passer {@code @task.*} que sur les entités portant le profil
+     * {@code arc.ArcJourney}.
+     */
+    private static void scopedMatching() {
+        // Entité Journey : ImplementationEvent + profil arc.ArcJourney.
+        IArchimateElement journey = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        IProfile profile = IArchimateFactory.eINSTANCE.createProfile();
+        profile.setName("arc.ArcJourney");
+        journey.getProfiles().add(profile);
+
+        // Entité Task simple : ImplementationEvent sans profil Journey.
+        IArchimateElement task = IArchimateFactory.eINSTANCE.createImplementationEvent();
+
+        check(ArcPropertiesView.matchesAspectFilter("@task.Label", ArtecAspectDefinition.JOURNEY, journey),
+                "M1 : Journey filtre @task.Label SUR une entité profilée arc.ArcJourney");
+        check(!ArcPropertiesView.matchesAspectFilter("@task.Label", ArtecAspectDefinition.JOURNEY, task),
+                "M1 : Journey filtre @task.Label BLOQUÉ sur une Task sans profil Journey");
+        check(!ArcPropertiesView.matchesAspectFilter("@task.Label", ArtecAspectDefinition.JOURNEY, null),
+                "M1 : Journey filtre bloqué sans concept (variante 2 args déléguée)");
+        check(!ArcPropertiesView.matchesAspectFilter("@task.Label", ArtecAspectDefinition.JOURNEY),
+                "M1 : variante 2 args avec Journey → bloqué (concept null)");
+        check(ArcPropertiesView.matchesAspectFilter("@task.Label", ArtecAspectDefinition.TASK, task),
+                "M1 : Task filtre @task.Label sur une Task (non scopée)");
+        check(ArcPropertiesView.matchesAspectFilter("@task.Label", ArtecAspectDefinition.TASK, journey),
+                "M1 : Task filtre @task.Label sur une Journey (couverture Taskable maintenue)");
+        check(ArcPropertiesView.matchesAspectFilter("@adr.Title", ArtecAspectDefinition.ADR, task),
+                "M1 : ADR (non scopée) filtre @adr.Title sur toute entité porteuse");
+        check(ArcPropertiesView.matchesAspectFilter("@risk.X", null, journey),
+                "M1 : « Tous » (null) laisse tout passer, même scopé");
     }
 
     private static void run(String name, Runnable test) {

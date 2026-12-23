@@ -166,7 +166,10 @@ public class ArcArchimateDiagramEditorUtil {
 	        
 	        arc_group.add(entry_projectWP);
 	        
-	        // @FEAT_0013 
+	        // @FEAT_0013 — feature ACTIVE depuis le lot M1 (2026-12-23) : entrées palette Journey
+	        // masquées si la feature est désactivée.
+	        if (org.artec.archi.model.feature.ArcFeatures.isActive(
+	                org.artec.archi.model.feature.ArcFeatureId.FEAT_0013_TASK_JOURNEY)) {
 	        PaletteEntry entry_CreateJourney = new CombinedTemplateCreationEntry(
 	                org.artec.doma.Messages.Create_JourneyCommand,
 	                org.artec.doma.Messages.Create_JourneyCommand,
@@ -175,6 +178,7 @@ public class ArcArchimateDiagramEditorUtil {
 	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcJourney.ICON_ARC_2X)); 
 	        
 	        arc_group.add(entry_CreateJourney);
+	        }
 	        
 	        
 	        PaletteEntry entry_Create_Agile_Feature = new CombinedTemplateCreationEntry(
@@ -265,7 +269,9 @@ public class ArcArchimateDiagramEditorUtil {
 
 	        
 	        
-	        // @FEAT_0013_2
+	        // @FEAT_0013_2 — même gating FEAT_0013 (lot M1).
+	        if (org.artec.archi.model.feature.ArcFeatures.isActive(
+	                org.artec.archi.model.feature.ArcFeatureId.FEAT_0013_TASK_JOURNEY)) {
 	        PaletteEntry entry_FindOrCreateJourney = new CombinedTemplateCreationEntry(
 	                org.artec.doma.Messages.SearchOtherCreate_JourneyCommand,
 	                org.artec.doma.Messages.SearchOtherCreate_JourneyCommand,
@@ -274,6 +280,7 @@ public class ArcArchimateDiagramEditorUtil {
 	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcJourney.ICON_ARC_2X)); 
 	        
 	        arc_group_finder.add(entry_FindOrCreateJourney);
+	        }
 	        
 		}
 

@@ -20,32 +20,40 @@ import org.artec.doma.base.ArchiModelIdentifiedAdapter;
 import org.soe.adr.AdrMarkdown;
 
 /**
- * Sous-menu contextuel de l'aspect <b>ADR</b> (FEAT_028), sous {@code Local Aspects}
- * du menu "(@@) Vince Extension". Miroir de {@link ArcRiskAspectMenu}.
+ * Lot M1 (2026-12-23) — sous-menu « <b>From ADR</b> » du
+ * {@link IArcExtension#MENU_CONTEXTUEL_SUR_ENTITE} (menu racine), pour la
+ * <b>spécialisation</b> ADR (profil {@code arc.ArcADR}, FEAT_028).
  *
- * Éligible UNIQUEMENT sur les concepts Outcome ou Driver ({@link ArcADR#appliesTo}),
- * et seulement si la feature {@link ArcFeatureId#FEAT_028_ADR} est active. Actions :
+ * <p><b>Requalifié depuis l'ex-{@code ArcAdrAspectMenu}</b> (« as @ ADR @ » / « as ADR ... »
+ * dans « Local Aspects ») : un ADR n'est pas un aspect, c'est une spécialisation qui porte des
+ * attributs {@code @adr.*} (arbitrage utilisateur 2026-12-23). Le sous-menu est accroché
+ * <b>directement au menu racine</b> via {@link ArcFromProfileMenus} — plus de « as @ ADR @ ».</p>
+ *
+ * <p>Éligible UNIQUEMENT sur les concepts Outcome ou Driver ({@link ArcADR#appliesTo}), et
+ * seulement si la feature {@link ArcFeatureId#FEAT_028_ADR} est active. Contenu :</p>
  * <ul>
- *   <li>"Conférer l'aspect ADR" (menu activateur "as ADR ...") — pose le profil
- *       arc.ArcADR + marqueur via {@link ArcAdrAspect#conferAspect} ;</li>
- *   <li>sous-menu « ..default-valued properties.. » (clean/complete scopés @adr.*) dans
- *       le menu d'actions "as @ ADR @", comme pour "as @ Risk @" ;</li>
- *   <li>"Export ADR as markdown" (menu d'actions "as @ ADR @") — rend l'ADR en markdown
- *       ({@link AdrMarkdown}) et le place dans le presse-papiers.</li>
+ *   <li>spécialisation pas encore posée : action « Poser la spécialisation ADR »
+ *       (pose le profil arc.ArcADR + {@code @adr.Title} via {@link ArcAdrAspect#conferAspect}) ;</li>
+ *   <li>spécialisation portée : sous-menu « ..default-valued properties.. » scopé {@code @adr.*}
+ *       (clean/complete) + « Export ADR as markdown » (presse-papiers).</li>
  * </ul>
  */
-public class ArcAdrAspectMenu {
+public final class ArcAdrFromMenu {
 
-	public static final String MENU_ID = "cmd.aspects.local.adr.menu";
+	/** Id stable du sous-menu « From ADR » (dérivé du profil principal). */
+	public static final String MENU_ID = ArcFromProfileMenus.fromMenuId(ArcAdrAspect.ASPECT_PROFILE_NAME);
 
-	private ArcAdrAspectMenu() {
+	private ArcAdrFromMenu() {
 	}
 
 	/**
-	 * Ajoute les actions de l'aspect ADR dans le menu "Local Aspects" si le concept
-	 * sélectionné est éligible (Outcome/Driver) et FEAT_028 active.
+	 * Remplit le sous-menu « From ADR » du menu racine si le concept sélectionné est éligible
+	 * (Outcome/Driver) et FEAT_028 active.
+	 *
+	 * @param rootMenu         le Menu Contextuel sur entité (racine « (@@) Vince Extension »)
+	 * @param selectedConcept  le concept sélectionné
 	 */
-	public static void fill(IMenuManager localAspectsMenu, IArchimateConcept selectedConcept) {
+	public static void fill(IMenuManager rootMenu, IArchimateConcept selectedConcept) {
 		if (!ArcFeatures.isActive(ArcFeatureId.FEAT_028_ADR)) {
 			return;
 		}
@@ -59,27 +67,23 @@ public class ArcAdrAspectMenu {
 		IArchimateElement element = (IArchimateElement) selectedConcept;
 		IArchimateModel model = adapter.getModel();
 
+		MenuManager fromAdr = ArcFromProfileMenus.ensureFromMenu(rootMenu, ArcAdrAspect.ASPECT_PROFILE_NAME);
 		if (!ArcADR.isReallyAdred(selectedConcept)) {
-			// Aspect non conféré : menu ACTIVATEUR "as ADR ..."
-			MenuManager activatorMenu = ArcAspectMenus.ensureAspectActivatorMenu(localAspectsMenu, "adr",
-					ArcAdrAspect.ASPECT_NAME);
-			activatorMenu.add(new Action("Conférer l'aspect " + ArcAdrAspect.ASPECT_NAME) {
+			// Spécialisation pas encore posée : action de pose (ex-« Conférer l'aspect ADR »).
+			fromAdr.add(new Action("Poser la spécialisation ADR (profil " + ArcAdrAspect.ASPECT_PROFILE_NAME + ")") {
 				@Override
 				public void run() {
 					boolean ok = ArcAdrAspect.conferAspect(model, element);
-					System.out.println("[ADR] aspect conféré=" + ok + " (profil "
+					System.out.println("[ADR] spécialisation posée=" + ok + " (profil "
 							+ ArcAdrAspect.ASPECT_PROFILE_NAME + ") sur " + element.getName());
 				}
 			});
 		} else {
-			// Aspect conféré : menu d'actions PARTAGÉ "as @ ADR @"
-			MenuManager adrMenu = ArcAspectMenus.ensureAspectMenu(localAspectsMenu, "adr",
-					ArcAdrAspect.ASPECT_MENU_LABEL);
-			// Sous-menu « ..default-valued properties.. » scopé @adr.* (clean/complete),
-			// id-stable : aucun doublon si ArcGenericAspectMenu l'a déjà rempli.
-			ArcGenericAspectMenu.fillDefaultValuedPropertiesMenu(adrMenu,
-					ArcAspectMenus.defaultValuedPropertiesMenuId("adr"), element, "adr");
-			adrMenu.add(new Action("Export ADR as markdown") {
+			// Spécialisation portée : default-valued properties scopé @adr.* (clean/complete),
+			// id stable : aucun doublon si un autre contributeur l'a déjà rempli.
+			ArcGenericAspectMenu.fillDefaultValuedPropertiesMenu(fromAdr,
+					MENU_ID + ".default-valued-properties", element, "adr");
+			fromAdr.add(new Action("Export ADR as markdown") {
 				@Override
 				public void run() {
 					try {

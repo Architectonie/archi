@@ -60,8 +60,10 @@ public final class ArcAspectMenus {
 		// Libellés portés par les interfaces d'aspect (unification "as @ X @" pour les menus d'actions).
 		registerAspectActionLabel("risk", IArcRiskable.ASPECT_MENU_LABEL);      // "as @ Risk @"
 		registerAspectActionLabel("obs", IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE); // "as @ Observable @"
-		registerAspectActionLabel("adr", org.artec.doma.arcon.aspects.base.adr.base.ArcAdrAspect.ASPECT_MENU_LABEL); // "as @ ADR @"
 		registerAspectActionLabel(IArcTaskAble.ASPECT_KEY, IArcTaskAble.ASPECT_MENU_LABEL); // "as @ Task @"
+		// Lot M1 (2026-12-23) : l'entrée "adr" est RETIRÉE du registre — l'ADR n'est plus un
+		// aspect mais une SPÉCIALISATION, servie par le sous-menu « From ADR » du Menu Contextuel
+		// sur entité (ArcAdrFromMenu / ArcFromProfileMenus), plus par un « as @ ADR @ » ici.
 	}
 
 	private ArcAspectMenus() {

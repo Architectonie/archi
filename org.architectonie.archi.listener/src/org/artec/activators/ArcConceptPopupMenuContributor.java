@@ -166,8 +166,16 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					// "as Riskable ...".
 					ArcRiskAspectMenu.fill(localAspectsMenu, selectedConcept);
 
-					// Aspect ADR (FEAT_028) : éligible Outcome/Driver uniquement, gated par la feature.
-					ArcAdrAspectMenu.fill(localAspectsMenu, selectedConcept);
+					// Lot M1 — SPÉCIALISATIONS (types d'entité à profil principal, PAS des aspects —
+					// arbitrage utilisateur 2026-12-23) : sous-menus « From $X » accrochés DIRECTEMENT
+					// au Menu Contextuel sur entité (racine), pas dans « Local Aspects ».
+					ArcJourneyFromMenu.fill(vinceExtensionMenu, selectedConcept, selectedComponent);
+					ArcAdrFromMenu.fill(vinceExtensionMenu, selectedConcept);
+
+					// Lot G1 « Fiches » (FEAT_040.1) — sous-menu « Shape... » (libellés anglais) dans
+					// « Local View » : dimensionne la forme sélectionnée sur un format de page A4/A5
+					// (taille exacte, position inchangée) via la commande undoable artec-archi.
+					ArcShapeMenu.fill(localViewMenu, selectedComponent);
 
 					Class aspect_really_class_able = IArcPathAble.isReallyPathAble(selectedConcept);
 					String aspect_name = IArcPathAble.ASPECT_NAME;

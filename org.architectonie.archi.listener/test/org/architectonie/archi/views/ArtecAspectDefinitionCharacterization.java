@@ -28,6 +28,7 @@ public final class ArtecAspectDefinitionCharacterization {
         run("Éligibilité et état 3 états (revue R1)", ArtecAspectDefinitionCharacterization::states);
         run("Aspects généralisés CMD/PATH/REPRES/PROJ (2026-12-22)", ArtecAspectDefinitionCharacterization::generalized);
         run("fromKey", ArtecAspectDefinitionCharacterization::fromKey);
+        run("Lot M1 — catégories Aspects/Spécialisations & scoping Journey", ArtecAspectDefinitionCharacterization::m1CategoriesAndScoping);
 
         if (failures != 0) {
             throw new AssertionError(failures + " cas en échec sur " + checks + " checks");
@@ -42,7 +43,8 @@ public final class ArtecAspectDefinitionCharacterization {
         checkEquals("⇄ ADR", ArtecAspectDefinition.ADR.toggleLabel(), "toggle ADR");
         checkEquals("task", ArtecAspectDefinition.TASK.getAspectKey(), "clé task");
         checkEquals("risk", ArtecAspectDefinition.RISK.getAspectKey(), "clé risk");
-        checkEquals(8, ArtecAspectDefinition.values().length, "8 aspects déclarés (4 + 4 généralisés)");
+        checkEquals(9, ArtecAspectDefinition.values().length,
+                "9 entrées déclarées (7 aspects + 2 spécialisations ADR/Journey — lot M1)");
         // Lot « aspects généralisés » (2026-12-22) — symboles validés utilisateur : ⌘ ➔ ▣ ⧉.
         checkEquals("⌘ Commandable", ArtecAspectDefinition.CMD.toggleLabel(), "toggle Commandable");
         checkEquals("➔ Pathable", ArtecAspectDefinition.PATH.toggleLabel(), "toggle Pathable");
@@ -62,6 +64,28 @@ public final class ArtecAspectDefinitionCharacterization {
                 "tooltip Commandable référence sa propre feature #FEAT_0020");
         check(ArtecAspectDefinition.PROJ.tooltipText().contains("#FEAT_0024_1_1"),
                 "tooltip Projectionable référence #FEAT_0024_1_1");
+        // Lot M1 — spécialisations : symbole, clé, feature propre, catégorie, tooltip dédié.
+        checkEquals("↻ Journey", ArtecAspectDefinition.JOURNEY.toggleLabel(), "toggle Journey");
+        checkEquals("journey", ArtecAspectDefinition.JOURNEY.getAspectKey(), "clé journey");
+        checkEquals("#FEAT_0013", ArtecAspectDefinition.JOURNEY.featureRef(), "featureRef Journey");
+        checkEquals("#FEAT_0028", ArtecAspectDefinition.ADR.featureRef(), "featureRef ADR (FEAT_028 propre)");
+        checkEquals(ArtecAspectDefinition.AspectCategory.SPECIALISATION, ArtecAspectDefinition.ADR.category(),
+                "ADR en catégorie SPECIALISATION (lot M1)");
+        checkEquals(ArtecAspectDefinition.AspectCategory.SPECIALISATION, ArtecAspectDefinition.JOURNEY.category(),
+                "Journey en catégorie SPECIALISATION (lot M1)");
+        checkEquals(ArtecAspectDefinition.AspectCategory.ASPECT, ArtecAspectDefinition.TASK.category(),
+                "Task reste en catégorie ASPECT");
+        checkEquals(ArtecAspectDefinition.AspectCategory.ASPECT, ArtecAspectDefinition.RISK.category(),
+                "Risk reste en catégorie ASPECT (arbitrage utilisateur)");
+        check(ArtecAspectDefinition.JOURNEY.tooltipText().contains("Spécialisation"),
+                "tooltip Journey dit « Spécialisation » (pas « Aspect »)");
+        check(ArtecAspectDefinition.ADR.tooltipText().contains("Spécialisation"),
+                "tooltip ADR dit « Spécialisation »");
+        check(ArtecAspectDefinition.TASK.tooltipText().contains("Aspect"),
+                "tooltip Task dit « Aspect »");
+        check(ArtecAspectDefinition.JOURNEY.isProfileScoped(), "Journey scopée par profil");
+        check(!ArtecAspectDefinition.ADR.isProfileScoped(), "ADR non scopée par profil");
+        check(!ArtecAspectDefinition.TASK.isProfileScoped(), "Task non scopée par profil");
     }
 
     private static void ownsProperty() {
@@ -360,6 +384,103 @@ public final class ArtecAspectDefinitionCharacterization {
         IProfile profile = IArchimateFactory.eINSTANCE.createProfile();
         profile.setName(profileName);
         element.getProfiles().add(profile);
+    }
+
+    /**
+     * Lot M1 (2026-12-23) — catégories Aspects/Spécialisations et scoping par profil de
+     * l'entrée Journey (arbitrages utilisateur : « filtre scopé par profil », ADR et Journey
+     * en section Spécialisations isolée du groupe des aspects).
+     */
+    private static void m1CategoriesAndScoping() {
+        // isSpecialisationKey — utilisé par les contributeurs de menus pour exclure les
+        // spécialisations des menus d'aspects « as @ X @ ».
+        check(ArtecAspectDefinition.isSpecialisationKey("adr"), "isSpecialisationKey adr");
+        check(ArtecAspectDefinition.isSpecialisationKey("journey"), "isSpecialisationKey journey");
+        check(!ArtecAspectDefinition.isSpecialisationKey("task"), "isSpecialisationKey task → false");
+        check(!ArtecAspectDefinition.isSpecialisationKey("risk"), "isSpecialisationKey risk → false");
+        check(!ArtecAspectDefinition.isSpecialisationKey("inconnu"), "isSpecialisationKey inconnu → false");
+        check(!ArtecAspectDefinition.isSpecialisationKey(null), "isSpecialisationKey null → false");
+
+        // Entité Journey : ImplementationEvent portant le profil arc.ArcJourney.
+        IArchimateElement journey = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        journey.setName("J");
+        addProfile(journey, "arc.ArcJourney");
+        addProp(journey, "@task.Label", "X");
+
+        // Entité Task simple : ImplementationEvent avec @task.* mais SANS profil Journey.
+        IArchimateElement task = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        task.setName("T");
+        addProp(task, "@task.Label", "X");
+
+        // _____ Scoping par profil (ownsPropertyOn) _____
+        check(ArtecAspectDefinition.JOURNEY.ownsPropertyOn(journey, "@task.Label"),
+                "Journey : @task.Label passe SUR une entité profilée arc.ArcJourney");
+        check(!ArtecAspectDefinition.JOURNEY.ownsPropertyOn(task, "@task.Label"),
+                "Journey : @task.Label BLOQUÉ sur une Task sans profil Journey (scoping)");
+        check(!ArtecAspectDefinition.JOURNEY.ownsPropertyOn(null, "@task.Label"),
+                "Journey : concept null → bloqué");
+        check(ArtecAspectDefinition.TASK.ownsPropertyOn(task, "@task.Label"),
+                "Task : @task.Label passe sur une Task (non scopée)");
+        check(ArtecAspectDefinition.TASK.ownsPropertyOn(journey, "@task.Label"),
+                "Task : @task.Label passe aussi sur une Journey (couverture Taskable maintenue)");
+        // ADR non scopée : ses préfixes filtrent sur toute entité qui les porte.
+        IArchimateElement bareEvent = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        check(ArtecAspectDefinition.ADR.ownsPropertyOn(bareEvent, "@adr.Title"),
+                "ADR (non scopée) : @adr.Title passe sur toute entité porteuse");
+        check(!ArtecAspectDefinition.JOURNEY.ownsPropertyOn(journey, "@risk.X"),
+                "Journey : @risk.X bloqué (hors préfixes)");
+
+        // _____ Détection d'activation (isActiveOn) _____
+        check(ArtecAspectDefinition.JOURNEY.isActiveOn(journey),
+                "Journey ACTIVE sur entité profilée arc.ArcJourney");
+        check(!ArtecAspectDefinition.JOURNEY.isActiveOn(task),
+                "Journey INACTIVE sur une Task portant @task.* sans profil (le scoping prime)");
+        check(ArtecAspectDefinition.TASK.isActiveOn(journey),
+                "Task ACTIVE sur une Journey (profil arc.ArcJourney listé + @task.*)");
+
+        // _____ États 3 états _____
+        check(ArtecAspectDefinition.JOURNEY.stateOn(journey) == ArtecAspectDefinition.AspectState.ACTIVE,
+                "Journey profilée → ACTIVE");
+        check(ArtecAspectDefinition.JOURNEY.stateOn(task) == ArtecAspectDefinition.AspectState.ELIGIBLE_INACTIVE,
+                "ImplementationEvent sans profil Journey → ELIGIBLE_INACTIVE (grisé-bleuté)");
+        IArchimateElement outcome = IArchimateFactory.eINSTANCE.createOutcome();
+        check(ArtecAspectDefinition.JOURNEY.stateOn(outcome) == ArtecAspectDefinition.AspectState.INELIGIBLE,
+                "Outcome → Journey INELIGIBLE (hors ImplementationEvent)");
+        check(ArtecAspectDefinition.JOURNEY.stateOn(null) == ArtecAspectDefinition.AspectState.INELIGIBLE,
+                "concept null → Journey INELIGIBLE");
+
+        // _____ activeAspectsOn : une Journey cumule Task (aspect) + Journey (spécialisation) _____
+        List<ArtecAspectDefinition> actives = ArtecAspectDefinition.activeAspectsOn(journey);
+        check(actives.contains(ArtecAspectDefinition.TASK), "Journey : Task dans les actives");
+        check(actives.contains(ArtecAspectDefinition.JOURNEY), "Journey : Journey dans les actives");
+        check(!actives.contains(ArtecAspectDefinition.ADR), "Journey : pas ADR");
+
+        // fromKey des nouvelles clés.
+        check(ArtecAspectDefinition.fromKey("journey") == ArtecAspectDefinition.JOURNEY, "fromKey journey");
+
+        // _____ Lot M1.1 (point utilisateur 2) : UNE SEULE spécialisation active par entité _____
+        check(ArtecAspectDefinition.activeSpecialisationOn(journey) == ArtecAspectDefinition.JOURNEY,
+                "M1.1 : entité Journey → spécialisation active unique = Journey");
+        check(ArtecAspectDefinition.activeSpecialisationOn(task) == null,
+                "M1.1 : Task sans profil de spécialisation → aucune spécialisation active");
+        IArchimateElement adrOutcome = IArchimateFactory.eINSTANCE.createOutcome();
+        addProfile(adrOutcome, "arc.ArcADR");
+        check(ArtecAspectDefinition.activeSpecialisationOn(adrOutcome) == ArtecAspectDefinition.ADR,
+                "M1.1 : Outcome profilé arc.ArcADR → spécialisation active unique = ADR");
+        IArchimateElement bare = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        check(ArtecAspectDefinition.activeSpecialisationOn(bare) == null,
+                "M1.1 : entité nue → aucune spécialisation active");
+        check(ArtecAspectDefinition.activeSpecialisationOn(null) == null,
+                "M1.1 : concept null → aucune spécialisation active");
+        // La spécialisation est unique alors que les aspects se cumulent : sur la Journey,
+        // TASK (aspect) ET JOURNEY (spécialisation) sont actives, mais une seule spécialisation.
+        check(ArtecAspectDefinition.TASK.isActiveOn(journey) && ArtecAspectDefinition.JOURNEY.isActiveOn(journey),
+                "M1.1 : aspects cumulables (Task + Journey actives sur la même entité)");
+        long specialisationsActives = ArtecAspectDefinition.activeAspectsOn(journey).stream()
+                .filter(d -> d.category() == ArtecAspectDefinition.AspectCategory.SPECIALISATION)
+                .count();
+        checkEquals(1L, specialisationsActives,
+                "M1.1 : une seule spécialisation active sur la Journey (règle métier)");
     }
 
     private static void fromKey() {

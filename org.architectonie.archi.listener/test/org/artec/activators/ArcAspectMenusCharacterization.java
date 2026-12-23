@@ -1,7 +1,6 @@
 package org.artec.activators;
 
 import org.artec.archi.model.base.ArchiModelUtils;
-import org.artec.doma.arcon.aspects.base.adr.base.ArcAdrAspect;
 import org.artec.doma.arcon.aspects.base.observable.abs.IArcResourceSimplObservable;
 import org.artec.doma.arcon.aspects.base.riskable.abs.IArcRiskable;
 import org.artec.doma.arcon.aspects.base.taskable.IArcTaskAble;
@@ -36,7 +35,9 @@ public final class ArcAspectMenusCharacterization {
 
     private static void aspectConstantsShareTaskPattern() {
         checkEquals("as @ Task @", IArcTaskAble.ASPECT_MENU_LABEL, "Label Task");
-        checkEquals("as @ ADR @", ArcAdrAspect.ASPECT_MENU_LABEL, "Label ADR");
+        // Lot M1 (2026-12-23) : l'ADR n'est plus un aspect — son label « as @ ADR @ » n'est
+        // plus porté par le registre des menus d'aspects (voir registryLabelsShareTaskPattern
+        // et ArcFromProfileMenusCharacterization). Risk reste un aspect à part entière.
         checkEquals("as @ Risk @", IArcRiskable.ASPECT_MENU_LABEL, "Label Risk");
         checkEquals("as @ Observable @", IArcResourceSimplObservable.ASPECT_SIMPLE_OBSERVABLE,
                 "Label Observable");
@@ -44,7 +45,10 @@ public final class ArcAspectMenusCharacterization {
 
     private static void registryLabelsShareTaskPattern() {
         checkEquals("as @ Task @", ArcAspectMenus.aspectActionLabel("task"), "Registre Task");
-        checkEquals("as @ ADR @", ArcAspectMenus.aspectActionLabel("adr"), "Registre ADR");
+        // Lot M1 : l'entrée "adr" a été RETIRÉE du registre — le label dérivé par convention
+        // (casse simple) prouve que l'enregistrement dédié « as @ ADR @ » n'existe plus.
+        checkEquals("as @ Adr @", ArcAspectMenus.aspectActionLabel("adr"),
+                "Lot M1 : ADR hors registre (label dérivé, plus enregistré)");
         checkEquals("as @ Risk @", ArcAspectMenus.aspectActionLabel("risk"), "Registre Risk");
         checkEquals("as @ Observable @", ArcAspectMenus.aspectActionLabel("obs"), "Registre Observable");
         checkEquals("as @ Mitigation @", ArcAspectMenus.aspectActionLabel("mitigation"),
@@ -53,8 +57,8 @@ public final class ArcAspectMenusCharacterization {
 
     private static void createdMenusShareTaskPattern() {
         MenuManager local = new MenuManager("Local Aspects", "aspects.local.menu");
-        String[] aspects = { "task", "adr", "risk", "obs" };
-        String[] expectedLabels = { "as @ Task @", "as @ ADR @", "as @ Risk @", "as @ Observable @" };
+        String[] aspects = { "task", "cmd", "risk", "obs" };
+        String[] expectedLabels = { "as @ Task @", "as @ Cmd @", "as @ Risk @", "as @ Observable @" };
         for (int i = 0; i < aspects.length; i++) {
             MenuManager menu = ArcAspectMenus.ensureAspectMenu(local, aspects[i]);
             checkEquals(expectedLabels[i], menu.getMenuText(), "Menu créé pour " + aspects[i]);
@@ -66,7 +70,9 @@ public final class ArcAspectMenusCharacterization {
     private static void explicitContributorVariantKeepsCanonicalLabels() {
         MenuManager local = new MenuManager("Local Aspects", "aspects.local.menu");
         assertExplicitMenu(local, "task", IArcTaskAble.ASPECT_MENU_LABEL, "as @ Task @");
-        assertExplicitMenu(local, "adr", ArcAdrAspect.ASPECT_MENU_LABEL, "as @ ADR @");
+        // Lot M1 : l'ADR n'est plus servis par une variante explicite « as @ ADR @ » —
+        // remplacée ici par Projectionable (aspect généralisé).
+        assertExplicitMenu(local, "projection", "as @ Projectionable @", "as @ Projectionable @");
         assertExplicitMenu(local, "risk", IArcRiskable.ASPECT_MENU_LABEL, "as @ Risk @");
     }
 
@@ -94,8 +100,10 @@ public final class ArcAspectMenusCharacterization {
     private static void activatorLabelsKeepTheirDistinctPattern() {
         checkEquals("as Task ...", ArcAspectMenus.aspectActivatorLabel(IArcTaskAble.ASPECT_NAME),
                 "Activateur Task");
-        checkEquals("as ADR ...", ArcAspectMenus.aspectActivatorLabel(ArcAdrAspect.ASPECT_NAME),
-                "Activateur ADR");
+        // Lot M1 : plus d'activateur ADR (« as ADR ... ») — l'ADR est une spécialisation servie
+        // par « From ADR ». On verrouille ici le pattern sur Commandable.
+        checkEquals("as Commandable ...", ArcAspectMenus.aspectActivatorLabel("Commandable"),
+                "Activateur Commandable");
         checkEquals("as Riskable ...", ArcAspectMenus.aspectActivatorLabel(IArcRiskable.ASPECT_NAME),
                 "Activateur Riskable");
         checkEquals("as Observable ...",
@@ -107,13 +115,13 @@ public final class ArcAspectMenusCharacterization {
         MenuManager local = new MenuManager("Local Aspects", "aspects.local.menu");
         ArcAspectMenus.ensureAspectMenu(local, "task");
         ArcAspectMenus.ensureAspectMenu(local, "risk");
-        ArcAspectMenus.ensureAspectMenu(local, "adr");
+        ArcAspectMenus.ensureAspectMenu(local, "cmd");
 
         ArcAspectMenus.sortAspectMenus(local);
 
         IContributionItem[] items = local.getItems();
         checkEquals(3, items.length, "Nombre de menus inchangé");
-        checkEquals(ArcAspectMenus.aspectMenuId("adr"), items[0].getId(), "ADR reste premier");
+        checkEquals(ArcAspectMenus.aspectMenuId("cmd"), items[0].getId(), "Cmd reste premier");
         checkEquals(ArcAspectMenus.aspectMenuId("risk"), items[1].getId(), "Risk reste deuxième");
         checkEquals(ArcAspectMenus.aspectMenuId("task"), items[2].getId(), "Task reste troisième");
     }

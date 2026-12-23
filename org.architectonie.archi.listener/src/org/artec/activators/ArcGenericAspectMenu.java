@@ -29,7 +29,9 @@ import org.artec.doma.arcon.base.ArcLightArcOnGenericArchified;
  * ├── ..default-valued properties..        ← en entête, aspects actifs uniquement
  * │   ├── Clean default-valued properties
  * │   └── Complete with default properties
- * ├── as @ X @  (par aspect actif avec defaults, ex. "as @ Risk @", "as @ ADR @")
+ * ├── as @ X @  (par aspect actif avec defaults, ex. "as @ Risk @" — lot M1 : les
+ * │              spécialisations comme l'ADR n'apparaissent PLUS ici, elles sont servies
+ * │              par leur sous-menu « From $X » du Menu Contextuel sur entité)
  * │   └── ..default-valued properties..    ← scopé à l'aspect
  * │       ├── Clean default-valued properties
  * │       └── Complete with default properties
@@ -143,8 +145,14 @@ public class ArcGenericAspectMenu {
 			return;
 		}
 
+		// Lot M1 (2026-12-23, revue réserve « double emploi ») : les SPÉCIALISATIONS (ex. "adr")
+		// sont exclues DÈS LA SOURCE — ni menu par aspect « as @ X @ », ni scope dans le menu
+		// agrégé d'entête : elles sont servies exclusivement par leur sous-menu « From $X » du
+		// Menu Contextuel sur entité (ArcAdrFromMenu), cohérent avec l'arbitrage utilisateur
+		// « un ADR n'est pas un aspect ».
 		List<String> aspects = ArcGenericArchifieds.activeAspectPrefixes(element).stream()
 				.filter(aspect -> ArcGenericArchifieds.hasDefaultValuedProperties(element, aspect))
+				.filter(aspect -> !org.architectonie.archi.views.ArtecAspectDefinition.isSpecialisationKey(aspect))
 				.toList();
 		if (aspects.isEmpty()) {
 			return;

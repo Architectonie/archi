@@ -3,6 +3,8 @@ package org.artec.doma.arcon.controllers.aspects.base.taskable;
 import java.util.NoSuchElementException;
 
 import org.artec.archi.model.abs.IArcArchimateCst;
+import org.artec.archi.model.feature.ArcFeatureId;
+import org.artec.archi.model.feature.ArcFeatures;
 import org.artec.base.TemporalUtil;
 import org.artec.doma.arcon.IArcPackage;
 import org.artec.doma.arcon.abs.IArcLightOn;
@@ -63,6 +65,8 @@ public class ArcControllerOfJourney {
 	}
     static public IArcLightOn createDMOOnArcon_Cmd(IDiagramModelArchimateObject dmo, IArchimateElement archiElement) {
     	
+    	// Revue M1 (réserve 1) — gating FEAT_0013 également sur le chemin commande.
+    	requireJourneyFeatureActive();
     	
     	ArcCmdAddDMOAndMore cmd = new ArcCmdAddDMOAndMore(dmo,archiElement);
     	CommandStack cmdStack = ArcArchimateModelUtils.getCommandStack(ArcArchimateViewUtils.getActiveModel());
@@ -94,6 +98,9 @@ public class ArcControllerOfJourney {
 	// 
 	public static org.artec.doma.arcon.aspects.base.taskable.ArcJourney createArcon(IArchimateElement archiElement,
 			IDiagramModelArchimateObject dmo) {
+		// Revue M1 (réserve 1) — gating FEAT_0013 au point de creation contrôleur : couvre les
+		// chaînes hors palette/factory (ex. TimeLine → ArchiEntityManager → ArcCmdSearchOrCreate).
+		requireJourneyFeatureActive();
 		org.artec.doma.arcon.aspects.base.taskable.ArcJourney lightArcon = ArcControllerOfJourney.updateArconView(archiElement,dmo);
 
 		// L1 (R1) : CRÉATION EXPLICITE — le nommage est une action délibérée, posée avec le
@@ -131,6 +138,9 @@ public class ArcControllerOfJourney {
 	 */
 	public static org.artec.doma.arcon.aspects.base.taskable.ArcJourney search_find_or_createArcon(IArchimateModel currentModel, String name_but_also_identity, IArchimateElement archiElement,
 			IDiagramModelArchimateObject dmo, boolean mustBlockDefaultFolderAttribution) throws Throwable {
+		// Revue M1 (réserve 1) — gating FEAT_0013 : la recherche-création Journey passe par ici
+		// quelle que soit la chaîne appelante (palette, factory, TimeLine, commandes).
+		requireJourneyFeatureActive();
 		
 		IArchimateConcept archConcept = null;
 		try {
@@ -333,6 +343,21 @@ public class ArcControllerOfJourney {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Revue M1 (réserve 1) — garde de feature FEAT_0013 sur les chemins de CRÉATION Journey
+	 * (createArcon, search_find_or_createArcon, createDMOOnArcon_Cmd) : couvre les chaînes
+	 * hors palette/factory (TimeLine → ArchiEntityManager → commandes). Lève
+	 * {@link IllegalStateException} si la feature est désactivée — cohérent avec les gardes
+	 * métier déjà présentes dans ce contrôleur. Ne bloque PAS la simple réutilisation d'une
+	 * Journey existante (findExistingJourneyOfDay / updateArconView, sans création).
+	 */
+	private static void requireJourneyFeatureActive() {
+		if (!ArcFeatures.isActive(ArcFeatureId.FEAT_0013_TASK_JOURNEY)) {
+			throw new IllegalStateException(
+					"FEAT_0013 (Task/Journey) désactivée : création/recherche-création Journey refusée");
+		}
 	}
 
 }

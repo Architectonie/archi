@@ -131,28 +131,59 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		tableRow.setLayout(new GridLayout(3, false));
 		tableRow.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
 
-		// _____ Panel d'aspects vertical à GAUCHE de la table _____
-		// FILTRE DE VUE (ne modifie pas le modèle). Mono-sélection + "Tous". Les aspects actifs
-		// sur l'entité sont indiqués dans le status. Toggles ALIGNÉS : colonne unique de même
+		// _____ Panel de filtre vertical à GAUCHE de la table _____
+		// FILTRE DE VUE (ne modifie pas le modèle). Mono-sélection + "Tous". Les entrées actives
+		// sur l'entité sont indiquées dans le status. Toggles ALIGNÉS : colonne unique de même
 		// largeur (GridData FILL horizontal), texte aligné à gauche (SWT.LEFT).
+		// Lot M1.1 (2026-12-23, points utilisateur 1+2) : la section « Spécialisations » est
+		// placée AVANT « Aspects » — contrairement aux aspects (cumulables), une entité ne peut
+		// porter qu'UNE SEULE spécialisation active (règle métier, cf.
+		// ArtecAspectDefinition.activeSpecialisationOn) : elle est donc systématiquement en premier.
 		Composite aspectPanel = new Composite(tableRow, SWT.NONE);
 		aspectPanel.setLayout(new GridLayout(1, false));
 		aspectPanel.setLayoutData(new GridData(SWT.FILL, SWT.FILL, false, true));
 
-		Label aspectHeader = new Label(aspectPanel, SWT.NONE);
-		aspectHeader.setText("Aspects");
-		aspectHeader.setToolTipText("Filtre par aspect — " + ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
-		aspectHeader.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-
 		allAspectButton = new Button(aspectPanel, SWT.TOGGLE | SWT.LEFT);
 		allAspectButton.setText("Tous");
-		allAspectButton.setToolTipText("Tous les aspects — aucun filtre\n"
-				+ "Affiche toutes les properties, sans filtrage par aspect — "
+		allAspectButton.setToolTipText("Tous les aspects et spécialisations — aucun filtre\n"
+				+ "Affiche toutes les properties, sans filtrage — "
 				+ ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
 		allAspectButton.setSelection(true);
 		allAspectButton.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		allAspectButton.addListener(SWT.Selection, e -> applyAspectFilter(null));
+
+		// _____ Section « Spécialisations » EN PREMIER (lot M1.1) _____
+		Label specialisationsHeader = new Label(aspectPanel, SWT.NONE);
+		specialisationsHeader.setText("Spécialisations");
+		specialisationsHeader.setToolTipText("Filtre par spécialisation (type d'entité à profil principal) — "
+				+ "une seule spécialisation active par entité\n"
+				+ ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
+		specialisationsHeader.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		for (ArtecAspectDefinition aspect : ArtecAspectDefinition.values()) {
+			if (aspect.category() != ArtecAspectDefinition.AspectCategory.SPECIALISATION) {
+				continue;
+			}
+			Button b = new Button(aspectPanel, SWT.TOGGLE | SWT.LEFT);
+			b.setText(aspect.toggleLabel());
+			b.setToolTipText(aspect.tooltipText());
+			b.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+			b.addListener(SWT.Selection, ev -> applyAspectFilter(aspect));
+			aspectToggleButtons.put(aspect, b);
+		}
+
+		Label aspectsSeparator = new Label(aspectPanel, SWT.SEPARATOR | SWT.HORIZONTAL);
+		aspectsSeparator.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+
+		// _____ Section « Aspects » EN SECOND (lot M1.1) _____
+		Label aspectHeader = new Label(aspectPanel, SWT.NONE);
+		aspectHeader.setText("Aspects");
+		aspectHeader.setToolTipText("Filtre par aspect (cumulables sur une même entité) — "
+				+ ArtecAspectDefinition.ASPECT_FILTER_FEATURE);
+		aspectHeader.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		for (ArtecAspectDefinition aspect : ArtecAspectDefinition.values()) {
+			if (aspect.category() != ArtecAspectDefinition.AspectCategory.ASPECT) {
+				continue;
+			}
 			Button b = new Button(aspectPanel, SWT.TOGGLE | SWT.LEFT);
 			b.setText(aspect.toggleLabel());
 			b.setToolTipText(aspect.tooltipText());
@@ -253,8 +284,11 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 				if (!(element instanceof IProperty p)) {
 					return true;
 				}
-				// Lot 4G.2 : filtre par aspect (vue) AVANT le filtre texte.
-				if (!matchesAspectFilter(p.getKey(), currentAspectFilter)) {
+				// Lot 4G.2 : filtre par aspect (vue) AVANT le filtre texte. Lot M1 : filtre scopé
+				// par le concept courant — une spécialisation scopée par profil (ex. Journey) ne
+				// laisse passer ses properties que sur les entités portant son profil.
+				if (!matchesAspectFilter(p.getKey(), currentAspectFilter,
+						currentObject instanceof IArchimateConcept c ? c : null)) {
 					return false;
 				}
 				String f = currentFilter.trim();
@@ -865,10 +899,22 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 
 	/**
 	 * Lot 4G.2 — La property passe-t-elle le filtre d'aspect ? (null = "Tous" → true).
-	 * Statique et pure : cœur du filtrage, testable headless.
+	 * Statique et pure : cœur du filtrage, testable headless. Délègue à la variante scopée
+	 * par concept (lot M1) avec un concept null.
 	 */
 	static boolean matchesAspectFilter(String propertyKey, ArtecAspectDefinition aspect) {
-		return aspect == null || aspect.ownsProperty(propertyKey);
+		return matchesAspectFilter(propertyKey, aspect, null);
+	}
+
+	/**
+	 * Lot M1 — variante <b>scopée par le concept</b> : une spécialisation
+	 * {@link ArtecAspectDefinition#isProfileScoped()} (ex. Journey) ne laisse passer ses
+	 * properties que sur les entités portant son profil (ex. {@code @task.*} sur
+	 * {@code arc.ArcJourney} uniquement). Statique et pure : testable headless.
+	 */
+	static boolean matchesAspectFilter(String propertyKey, ArtecAspectDefinition aspect,
+			IArchimateConcept concept) {
+		return aspect == null || aspect.ownsPropertyOn(concept, propertyKey);
 	}
 
 	private void applyCellColors() {
@@ -1026,14 +1072,19 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		return eligibleInactiveBg;
 	}
 
-	/** Lot 4G.2 — Texte des aspects actifs sur l'entité courante (distinguabilité), pour le status. */
+	/** Lot 4G.2 — Texte des entrées actives sur l'entité courante (distinguabilité), pour le status.
+	 *  Lot M1.1 : la spécialisation active (unique, règle métier) est listée EN PREMIER. */
 	private String activeAspectsText() {
 		if (currentObject instanceof IArchimateConcept concept) {
 			List<ArtecAspectDefinition> actives = ArtecAspectDefinition.activeAspectsOn(concept);
 			if (actives.isEmpty()) {
 				return "";
 			}
-			StringBuilder sb = new StringBuilder(" | Aspects actifs : ");
+			// Lot M1.1 : spécialisation d'abord (une seule active), puis aspects.
+			actives.sort((a, b) -> Boolean.compare(
+					b.category() == ArtecAspectDefinition.AspectCategory.SPECIALISATION,
+					a.category() == ArtecAspectDefinition.AspectCategory.SPECIALISATION));
+			StringBuilder sb = new StringBuilder(" | Aspects/spécialisations actifs : ");
 			for (int i = 0; i < actives.size(); i++) {
 				if (i > 0) {
 					sb.append(", ");

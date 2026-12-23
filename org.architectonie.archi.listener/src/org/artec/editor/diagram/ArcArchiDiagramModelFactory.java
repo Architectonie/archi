@@ -197,15 +197,29 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 					dmo.setLineWidth(3);
 					break;
 				case ArcJourney.ARC_TYPE:
-					// @FEAT_0013
+					// @FEAT_0013 — feature ACTIVE depuis le lot M1 (2026-12-23). Si désactivée, on
+					// throw IllegalArgumentException (même type que le default « marker inconnu »).
+					// Revue M1 (réserve 5) : ce throw intervient APRÈS la création de l'objet Archi
+					// de base (createBaseObject) — l'objet n'est pas attaché au modèle, et sur les
+					// chemins non-palette l'exception peut être avalée par un catch (Throwable) :
+					// l'échec est alors tracée dans les logs, pas silencieux métier. Le gating de
+					// référence reste celui du contrôleur (ArcControllerOfJourney).
+					if (!org.artec.archi.model.feature.ArcFeatures.isActive(
+							org.artec.archi.model.feature.ArcFeatureId.FEAT_0013_TASK_JOURNEY)) {
+						throw new IllegalArgumentException("Marker Arc inconnu (FEAT_0013 désactivée): " + type);
+					}
 					newArcon = ArcControllerOfJourney.createArcon(archiElement, dmo);
 					break;
 				case ArcJourney.ARC_SUBTYPE_UNIQ_DAILY_JOURNEY:
-					// @FEAT_0013_2
+					// @FEAT_0013_2 — même gating FEAT_0013 (lot M1), mêmes réserves que ci-dessus.
+					if (!org.artec.archi.model.feature.ArcFeatures.isActive(
+							org.artec.archi.model.feature.ArcFeatureId.FEAT_0013_TASK_JOURNEY)) {
+						throw new IllegalArgumentException("Marker Arc inconnu (FEAT_0013 désactivée): " + type);
+					}
 					// First Time - a journey in a model could be unique - should be - must be....
 					// Try to find a model one !
 					newArcon = ArcControllerOfJourney.createDMOOnArcon_Cmd(dmo, archiElement);
-			
+				
 					break;
 					
 				case ArcSimplObservedFileArtefact.ARC_TYPE:
