@@ -3,11 +3,7 @@
 
 <product name="Archi" uid="com.archimatetool.editor.product" application="com.archimatetool.editor.app" version="5.12.0.qualifier" type="mixed" includeLaunchers="true" autoIncludeRequirements="true">
 
-
    <configIni use="">
-    <!-- FEAT_30 - JShell Integration : expose le package jshell ... 
-    <property name="org.osgi.framework.system.packages.extra" value="jshell"/> -->
-
    </configIni>
 
    <launcherArgs>
@@ -33,6 +29,8 @@ openFile
 -Dslf4j.internal.verbosity=ERROR
 -Dorg.slf4j.simpleLogger.defaultLogLevel=off
 --add-modules=ALL-SYSTEM
+-Xms2048m
+-Xmx16000m
       </vmArgs>
       <vmArgsLin>-Dosgi.instance.area=@user.home/.archi
 -Dosgi.configuration.area=@user.home/.archi/config
@@ -63,11 +61,9 @@ openFile
       </win>
    </launcher>
 
-
    <vm>
       <linux include="false">org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-21</linux>
    </vm>
-
 
    <plugins>
       <plugin id="org.architectonie.archi.listener"/>
