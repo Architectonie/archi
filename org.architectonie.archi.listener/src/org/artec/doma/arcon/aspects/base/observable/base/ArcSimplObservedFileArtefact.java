@@ -103,7 +103,15 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 			return false;
 		}
 		else {
+			// Lot R2 : une valeur arobée (ex. "@obs.uri" = "@uri") est une RÉFÉRENCE vers une autre
+			// property. findTrueObservableURI_Marker l'accepte déjà comme marqueur ; il faut donc la
+			// résoudre ici comme le fait l'exécution (getTrueObservableURI), sinon toute entité dont
+			// l'URI observée est une référence (état produit par l'activation dynamique de l'aspect)
+			// était détectée "non observable" et jamais routée vers l'observation au refresh.
 			String val = ArcLightArcOnArchiElement.getProperty(concept, trueProperty);
+			if (is_refering_arobased(val)) {
+				val = ArcLightArcOnArchiElement.getProperty(concept, getOrEnforceArobaseName(val));
+			}
 			return val != null && val.trim().length() > 5;
 		}
 	}
@@ -127,11 +135,20 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 					.resolveVariablesToEnrichedMap(concept, contextualProperties);
 			
 			String val = ArcLightArcOnArchiElement.getProperty(concept, trueProperty);
-			if (is_refering_arobased(trueProperty)) {
-				val = ArcLightArcOnArchiElement.getProperty(concept, getOrEnforceArobaseName(val));
-				ArcEnrichedProperty propertyResolved = enrichedMap.get(getOrEnforceArobaseName(val));
+			// Lot R2 : le test de référence porte sur la VALEUR (ex. "@uri"), pas sur la clé du
+			// marqueur. Avant, is_refering_arobased(trueProperty) était toujours vrai pour
+			// "@obs.uri" (la clé contient "@"), donc même un chemin LITTÉRAL rangé dans @obs.uri
+			// était traité comme une référence et cassait l'exécution. Désormais seul un valeur
+			// arobée est résolue ; un littéral est retourné tel quel.
+			if (is_refering_arobased(val)) {
+				String refKey = getOrEnforceArobaseName(val);
+				val = ArcLightArcOnArchiElement.getProperty(concept, refKey);
+				// Lot R2 : la recherche enrichie porte sur la clé de la RÉFÉRENCE (refKey), pas sur
+				// la valeur résolue ; et elle est protégée contre un val null (property référencée
+				// absente) qui faisait planter getOrEnforceArobaseName.
+				ArcEnrichedProperty propertyResolved = (val != null) ? enrichedMap.get(refKey) : null;
 				if (propertyResolved!=null) {
-					val = enrichedMap.get(getOrEnforceArobaseName(val)).getResolvedValue();
+					val = propertyResolved.getResolvedValue();
 				}
 				else {
 					LOGGER.info("No ArcEnrichedProperty retreaved...");
@@ -180,6 +197,15 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 			}
 		}
 
+		// Lot R4.2 — attachement DÉDUPLIQUÉ du déclencheur @uri : un seul adapter par
+		// élément (corrige la fuite d'adapteurs tracée au backlog R3 — avant, chaque
+		// construction en ajoutait un nouveau, jamais retiré, d'où des ré-observations
+		// en cascade à chaque SET de @uri).
+		for (org.eclipse.emf.common.notify.Adapter a : new java.util.ArrayList<>(archimateElement.eAdapters())) {
+			if (a instanceof UriChangeTriggerAdapter) {
+				archimateElement.eAdapters().remove(a);
+			}
+		}
 		archimateElement.eAdapters().add(propertyListener); // Ajoute l'écouteur
 
 	}
@@ -270,6 +296,18 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 	 * @param lightArcon
 	 */
 	public static void init_or_reint_uri(ArcSimplObservedFileArtefact lightArcon) {
+		// Lot R4 — neutralise le déclencheur @uri pendant la régularisation interne :
+		// init_or_reint_uri écrit @uri/@obs.uri, ce qui déclencherait sinon une
+		// ré-observation FORCÉE réentrante en plein milieu de l'initialisation.
+		lightArcon.m_suppressUriTrigger = true;
+		try {
+			init_or_reint_uriInternal(lightArcon);
+		} finally {
+			lightArcon.m_suppressUriTrigger = false;
+		}
+	}
+
+	private static void init_or_reint_uriInternal(ArcSimplObservedFileArtefact lightArcon) {
     	
 		dealWith_invalidArchimateConcept(lightArcon.getArchimateConcept());
 
@@ -373,16 +411,25 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 	
 	public static ArcSimplObservedFileArtefact createArcon(IArchimateConcept archiConcept,
 			IDiagramModelArchimateObject dmao) {
+		return createArcon(archiConcept, dmao, false);
+	}
+
+	/**
+	 * Lot R1 — createArcon avec mode <b>force</b> propagé au feedback d'observation
+	 * (refresh manuel « Refresh Selected DMO »).
+	 */
+	public static ArcSimplObservedFileArtefact createArcon(IArchimateConcept archiConcept,
+			IDiagramModelArchimateObject dmao, boolean force) {
 		ArcSimplObservedFileArtefact lightArcon = new ArcSimplObservedFileArtefact(archiConcept);
-		
+
 		init_or_reint_uri(lightArcon);
-		
+
 		dmao.setFillColor("#16BB2B");
 		dmao.setLineColor("#3A7844");
 		dmao.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);
 		dmao.setLineWidth(3);
 
-		lightArcon.feedback_on__execute_one_observation(dmao);
+		lightArcon.feedback_on__execute_one_observation(dmao, force);
 
 		return lightArcon;
 	}
@@ -395,17 +442,26 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 	 */
 	public static ArcSimplObservedFileArtefact updateArconView(IArchimateConcept archiConcept,
 			IDiagramModelArchimateComponent dmac) {
+		return updateArconView(archiConcept, dmac, false);
+	}
+
+	/**
+	 * Lot R1 — updateArconView avec mode <b>force</b> propagé au feedback d'observation
+	 * (refresh manuel « Refresh Selected DMO »).
+	 */
+	public static ArcSimplObservedFileArtefact updateArconView(IArchimateConcept archiConcept,
+			IDiagramModelArchimateComponent dmac, boolean force) {
 		ArcSimplObservedFileArtefact lightArcon = new ArcSimplObservedFileArtefact(archiConcept);
-		
+
 		init_or_reint_uri(lightArcon);
-		
+
 		if (dmac instanceof IDiagramModelArchimateObject dmao) {
 			// dmao.setFillColor("#16BB2B");
 			dmao.setLineColor("#3A7844");
 			dmao.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);
 			dmao.setLineWidth(3);
-	
-			lightArcon.feedback_on__execute_one_observation(dmao);
+
+			lightArcon.feedback_on__execute_one_observation(dmao, force);
 		}
 
 		return lightArcon;
@@ -421,13 +477,34 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 	 * @param lightArcon
 	 */
 	public void feedback_on__execute_one_observation(IDiagramModelArchimateObject dmo) {
-		try {
-			ObservationEvent obsEvent = this.execute_one_observation();
+		feedback_on__execute_one_observation(dmo, false);
+	}
 
-			if (obsEvent != null) {
-				String state = (String) obsEvent.getAttributes().get(OBS_STATE__STATUS_ATTR);
-				if (state!=null) {
-					switch (state) {
+	/**
+	 * Lot R1 — feedback avec mode <b>force</b> (refresh manuel « Refresh Selected DMO ») :
+	 * l'observation est exécutée via {@link #execute_one_observation(boolean)}.
+	 */
+	public void feedback_on__execute_one_observation(IDiagramModelArchimateObject dmo, boolean force) {
+		try {
+			ObservationEvent obsEvent = this.execute_one_observation(force);
+			applyObservationFeedback(dmo, obsEvent);
+		} catch (Exception e) {
+			// TODO Auto-generated catch block
+			dmo.setIconColor(FEEDBACK__COLOR_ERROR);
+			e.printStackTrace();
+		}
+	}
+
+	/**
+	 * Lot R1 — applique un {@link ObservationEvent} au DMO (couleur d'icône de feedback).
+	 * Extraite pour permettre au pool Iridium d'exécuter l'observation (I/O) puis au
+	 * thread UI d'appliquer le feedback (refresh manuel forcé, cf. ArcProfileDecoratorUtils).
+	 */
+	public void applyObservationFeedback(IDiagramModelArchimateObject dmo, ObservationEvent obsEvent) {
+		if (obsEvent != null) {
+			String state = (String) obsEvent.getAttributes().get(OBS_STATE__STATUS_ATTR);
+			if (state!=null) {
+				switch (state) {
 					case STATUS_ON , STATUS_ON_ALTERN: {
 						dmo.setIconColor(FEEDBACK__COLOR_OK);
 						break;
@@ -439,7 +516,7 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 					}
 					default:
 						dmo.setIconColor(FEEDBACK__COLOR_ERROR);
-					}	
+					}
 				}
 				else {
 					dmo.setIconColor(FEEDBACK__COLOR_FAILURE);
@@ -447,12 +524,6 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 			} else {
 				dmo.setIconColor(FEEDBACK__COLOR_FAILURE);
 			}
-
-		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			dmo.setIconColor(FEEDBACK__COLOR_ERROR);
-			e.printStackTrace();
-		}
 	}
 
 	/**
@@ -492,77 +563,157 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 	 *       illustre savament la difference entre 'si besoin' et 'si nécessaire')
 	 */
 	public ObservationEvent execute_one_observation() throws Exception {
+		return execute_one_observation(false);
+	}
 
-		try {
-			// retourne la dernière observation tant que le délai absorbant la pression
-			// n'est pas dépassé.
-			if (!m_isObservable || !wantsObservation) {
-				return m_lastObservation;
-			}
+	/**
+	 * Lot R3 (2026-12-23) — Résultat de la phase <b>I/O pure</b> d'une observation :
+	 * lectures + I/O (file/HTTP) SANS aucune écriture EMF, exécutable hors thread UI
+	 * (pool Iridium). Les écritures EMF sont DIFFÉRÉES dans ce porte-résultats et
+	 * appliquées sur le thread UI par {@link #persistIOResult(ObservationIOResult)}.
+	 * C'est le correctif du « Invalid thread access » (SWTException) : quand les
+	 * écritures Obs.* étaient faites depuis le pool, les notifications EMF synchrones
+	 * réveillaient les listeners Archi/GEF sur le mauvais thread.
+	 */
+	public static final class ObservationIOResult {
+		/** Valeur de retour de l'observation (l'event produit, ou le stub m_lastObservation). */
+		public ObservationEvent event;
+		/** Date à écrire dans Obs.update (null = pas d'écriture). */
+		public Instant dateToWrite;
+		/** Statut à écrire dans Obs.status (null = pas d'écriture). */
+		public String statusToWrite;
+		/** Properties supplémentaires différées (ex. « @value.rfc » du cas datatracker). */
+		public final Map<String, String> extraProperties = new java.util.LinkedHashMap<>();
+		/** Documentation différée (null = inchangée). */
+		public String documentation;
+	}
 
-			// régulation de pression d'observation
+	/**
+	 * Lot R3 — Phase <b>I/O pure</b> de {@link #execute_one_observation(boolean)} :
+	 * même logique (gardes, throttle de pression, résolution d'URI, I/O file/HTTP)
+	 * mais <b>sans aucune écriture EMF</b> — les écritures sont consignées dans le
+	 * {@link ObservationIOResult} retourné. Les seuls effets de bord sont des
+	 * affectations de champs en mémoire (m_lastObservation, m_isObservable).
+	 *
+	 * @param force true = demande explicite : ignore gardes et throttle (lot R1).
+	 * @return le résultat brut, à persister sur le thread UI.
+	 */
+	public ObservationIOResult executeOneObservationIO(boolean force) throws Exception {
+		ObservationIOResult r = new ObservationIOResult();
 
+		// retourne la dernière observation tant que le délai absorbant la pression
+		// n'est pas dépassé (SAUF demande explicite forcée, lot R1).
+		if (!force && (!m_isObservable || !wantsObservation)) {
+			r.event = m_lastObservation;
+			return r;
+		}
+
+		// régulation de pression d'observation (SAUF demande explicite forcée, lot R1)
+		if (!force) {
 			long pressureDelayMs = getPressureDelayMs();
 			if (m_lastObservation != null) {
 				long lastObservationTime = m_lastObservation.getTimestamp().toEpochMilli();
 				long currentTime = Instant.now().toEpochMilli();
 				if (currentTime - lastObservationTime < pressureDelayMs) {
-					return m_lastObservation; // Délai non écoulé
+					r.event = m_lastObservation; // Délai non écoulé
+					return r;
 				}
 			}
+		}
 
-			String uri = this.getTrueObservableURI();
-			if (uri == null || uri.isEmpty()) {
-				throw new IllegalStateException("PROPERTY_URI is not set or invalid.");
+		String uri = this.getTrueObservableURI();
+		if (uri == null || uri.isEmpty()) {
+			throw new IllegalStateException("PROPERTY_URI is not set or invalid.");
+		}
+
+		String scheme = detectUriType(uri);
+		switch (scheme) {
+		case "file": {
+			Path path = convertUriToPath(uri);
+			r.dateToWrite = Instant.now(); // différé (avant : setLastObservationDate(now))
+			ObservationEvent newEvent = checkFileSystemAndCreateObservationEvent(path);
+			if (newEvent != null) {
+				r.dateToWrite = newEvent.getTimestamp();
+				m_lastObservation = newEvent; // mémoire uniquement, pas d'EMF
+				m_isObservable = false; // Désactive jusqu'à la prochaine demande
+				r.statusToWrite = (String) newEvent.getAttributes().get(OBS_STATE__STATUS_ATTR);
+			} else {
+				r.statusToWrite = STATUS_OFF;
 			}
-			else {
-				String scheme = detectUriType(uri);
-				ObservationEvent newEvent;
-				switch (scheme) {
-				case "file":
-
-					Path path = convertUriToPath(uri);
-	
-					setLastObservationDate(Instant.now()); // Met à jour la propriété
-					newEvent = checkFileSystemAndCreateObservationEvent(path);
-					if (newEvent != null) {
-						setLastObservationDate(newEvent.getTimestamp()); // Met à jour la propriété
-						m_lastObservation = newEvent;
-						m_isObservable = false; // Désactive jusqu'à la prochaine demande
-						this.setLastObservationStatus(newEvent);
-					} else {
-						this.setLastObservationStatus(STATUS_OFF);
-					}
-					return m_lastObservation;
-
-				case "http", "https":
-					setLastObservationDate(Instant.now()); // Met à jour la propriété
-					newEvent = checkHttpAndCreateObservationEvent(uri);
-					if (newEvent != null) {
-						setLastObservationDate(newEvent.getTimestamp()); // Met à jour la propriété
-						m_lastObservation = newEvent;
-						m_isObservable = false; // Désactive jusqu'à la prochaine demande
-						this.setLastObservationStatus(newEvent);
-					} else {
-						this.setLastObservationStatus(STATUS_OFF);
-					}
-					
-					// Add 
-					if (uri.startsWith("https://datatracker.ietf.org/doc/rfc")) {
-				        var adapter = new DatatrackerAdapter();
-				        var node = adapter.fetchAsJson(uri.replace("https://datatracker.ietf.org/doc/rfc", "").replace("/",""));
-				        var data = new JsonPipeline().writePretty(node);
-				        System.out.println(data);
-				        this.setProperty("@value.rfc", data);
-				        this.getArchimateConcept().setDocumentation(data);
-					}
-					
-					return m_lastObservation;
-				default:
-					throw new IllegalArgumentException("Unexpected value: " + scheme);
-				}
+			r.event = m_lastObservation;
+			return r;
+		}
+		case "http", "https": {
+			r.dateToWrite = Instant.now(); // différé
+			ObservationEvent newEvent = checkHttpAndCreateObservationEvent(uri);
+			if (newEvent != null) {
+				r.dateToWrite = newEvent.getTimestamp();
+				m_lastObservation = newEvent;
+				m_isObservable = false;
+				r.statusToWrite = (String) newEvent.getAttributes().get(OBS_STATE__STATUS_ATTR);
+			} else {
+				r.statusToWrite = STATUS_OFF;
 			}
-			
+
+			// Add (cas datatracker) : le fetch reste en phase I/O, les ÉCRITURES sont différées.
+			if (uri.startsWith("https://datatracker.ietf.org/doc/rfc")) {
+				var adapter = new DatatrackerAdapter();
+				var node = adapter.fetchAsJson(uri.replace("https://datatracker.ietf.org/doc/rfc", "").replace("/", ""));
+				var data = new JsonPipeline().writePretty(node);
+				System.out.println(data);
+				r.extraProperties.put("@value.rfc", data);
+				r.documentation = data;
+			}
+			r.event = m_lastObservation;
+			return r;
+		}
+		default:
+			throw new IllegalArgumentException("Unexpected value: " + scheme);
+		}
+	}
+
+	/**
+	 * Lot R3 — Phase <b>UI</b> : applique les écritures EMF différées par
+	 * {@link #executeOneObservationIO(boolean)} (Obs.update, Obs.status, properties
+	 * supplémentaires, documentation). <b>À appeler sur le thread UI</b> — c'est le
+	 * cœur du correctif « Invalid thread access ».
+	 */
+	public void persistIOResult(ObservationIOResult r) {
+		if (r == null) {
+			return;
+		}
+		if (r.dateToWrite != null) {
+			setLastObservationDate(r.dateToWrite);
+		}
+		if (r.statusToWrite != null) {
+			setLastObservationStatus(r.statusToWrite);
+		}
+		r.extraProperties.forEach(this::setProperty);
+		if (r.documentation != null) {
+			getArchimateConcept().setDocumentation(r.documentation);
+		}
+	}
+
+	/**
+	 * Lot R1 (2026-12-23) — observation avec mode <b>force</b> : un refresh manuel
+	 * (« Refresh Selected DMO ») est une demande EXPLICITE de l'utilisateur — il
+	 * court-circuite les gardes (`m_isObservable`/`wantsObservation`) et la régulation
+	 * de pression (le stub `m_lastObservation` rechargé depuis `Obs.update`), qui ne
+	 * s'appliquent qu'aux observations automatiques (décorations). Sans ce mode, un
+	 * refresh manuel ne ré-observait rien tant que le délai de pression n'était pas
+	 * écoulé — d'où un « refresh » sans effet.
+	 *
+	 * <p>Lot R3 : recomposée comme {@link #executeOneObservationIO(boolean)} +
+	 * {@link #persistIOResult(ObservationIOResult)} sur le <b>même thread</b> — les
+	 * appelants historiques étant sur le thread UI, le comportement est inchangé.
+	 *
+	 * @param force true = demande explicite : ignore gardes et throttle de pression.
+	 */
+	public ObservationEvent execute_one_observation(boolean force) throws Exception {
+		try {
+			ObservationIOResult r = executeOneObservationIO(force);
+			persistIOResult(r);
+			return r.event;
 		} catch (Exception ex) {
 			this.setLastObservationStatus(STATUS_FAILURE);
 			ex.printStackTrace();
@@ -712,31 +863,60 @@ public class ArcSimplObservedFileArtefact extends ArcFileArterfact implements IA
 	}
 
 	/**
-	 * FEAT_004 - Simple Observability (before Complex one)
-	 * Model and View Splitted
+	 * Lot R4 (2026-12-23) — déclencheur de ré-observation au changement de {@code @uri}.
+	 *
+	 * <p>R4.1 : le test de clé est tolérant via {@code ArcArchiProperties.keysEquivalent}
+	 * — accepte « uri » (legacy) ET « @uri » (canonique depuis U1). Avant, le test
+	 * {@code "uri".equals(key)} ne matchait jamais les properties canonisées : aucun
+	 * changement de @uri ne déclenchait de ré-observation et Obs.update restait figé.
+	 *
+	 * <p>R4.3 : la ré-observation est FORCÉE ({@code execute_one_observation(true)}) —
+	 * arbitrage utilisateur : une édition de @uri est une demande explicite, elle
+	 * court-circuite gardes et throttle comme « Refresh Selected DMO » (lot R1).
+	 * L'I/O s'exécute sur le thread notifiant (UI pour une édition manuelle) — piste
+	 * d'évolution : router via le pool Iridium comme submitForcedObservation.
+	 *
+	 * <p>Le drapeau {@link #m_suppressUriTrigger} neutralise le déclencheur pendant
+	 * {@code init_or_reint_uri} (régularisation interne de @uri).
 	 */
-	private EContentAdapter propertyListener = new EContentAdapter() {
+	private static class UriChangeTriggerAdapter extends EContentAdapter {
+		private final ArcSimplObservedFileArtefact owner;
+
+		UriChangeTriggerAdapter(ArcSimplObservedFileArtefact owner) {
+			this.owner = owner;
+		}
+
 		@Override
 		public void notifyChanged(Notification notification) {
-			if (notification.getNotifier() instanceof IProperty) {
-				// Vérifie si c'est une modification de propriété (SET)
-				if (notification.getEventType() == Notification.SET) {
-					// Vérifier si la propriété modifiée est PROPERTY_URI
-					IProperty property = (IProperty) notification.getNotifier();
-					if (ArcFileArterfact.PROPERTY_URI.equals(property.getKey())) {
-						System.out.println(
-								"--------------------------------------------------- PROPERTY_URI updated to "
-										+ property.getValue());
-						try {
-							m_isObservable = true;
-							execute_one_observation();
-						} catch (Exception e) {
-							e.printStackTrace();
-						}
-					}
+			if (notification.getNotifier() instanceof IProperty property
+					&& notification.getEventType() == Notification.SET
+					&& !owner.m_suppressUriTrigger
+					&& isUriKey(property.getKey())) {
+				System.out.println(
+						"--------------------------------------------------- PROPERTY_URI updated to "
+								+ property.getValue());
+				try {
+					owner.m_isObservable = true;
+					owner.execute_one_observation(true); // Lot R4.3 : FORCÉ
+				} catch (Exception e) {
+					e.printStackTrace();
 				}
 			}
 		}
-	};
+	}
+
+	/**
+	 * Lot R4.1 — clé tolérante : « uri » (legacy) et « @uri » (canonique U1) matchent ;
+	 * « @obs.uri », « Obs.update », « @obs.Update » ne matchent PAS.
+	 * Visible package pour le harnais {@code ArcUriChangeTriggerCharacterization}.
+	 */
+	static boolean isUriKey(String key) {
+		return org.artec.doma.base.ArcArchiProperties.keysEquivalent(key, ArcFileArterfact.PROPERTY_URI);
+	}
+
+	private final UriChangeTriggerAdapter propertyListener = new UriChangeTriggerAdapter(this);
+
+	/** Lot R4 — neutralise le déclencheur @uri pendant les écritures internes (init_or_reint_uri). */
+	private boolean m_suppressUriTrigger = false;
 
 }

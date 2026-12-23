@@ -121,6 +121,22 @@ public final class ArcUriCaseCharacterization {
         IArchimateElement el4 = newElement();
         ArcArchiProperties.createAndAddProperty(el4, "uri", "file:///tmp/b");
         checkEquals("file:///tmp/b", findValue(el4, "@uri"), "createAndAddProperty — « uri » → « @uri » inchangé");
+
+        // Lot U1/R1 — écriture d'une VARIANTE de casse arobée : mise à jour sur place (pas de doublon).
+        IArchimateElement el5 = newElement();
+        addProperty(el5, "@obs.Status", "ancienne");
+        ArcLightArcOnArchiElement.setProperty(el5, "@obs.status", "nouvelle");
+        checkEquals(1, el5.getProperties().size(),
+                "setProperty — variante de casse arobée : pas de doublon (findPropertyByKeyForWrite)");
+        checkEquals("nouvelle", findValue(el5, "@obs.Status"),
+                "setProperty — la property existante est mise à jour (forme de clé préservée)");
+
+        // Lot U1/R1 — une clé legacy RAW n'est JAMAIS matchée à l'écriture (migration T3 préservée).
+        IArchimateElement el6 = newElement();
+        addProperty(el6, "task.WorkPoints", "480");
+        ArcLightArcOnArchiElement.setProperty(el6, "@task.WorkPoints", "960");
+        check(findValue(el6, "task.WorkPoints") != null && findValue(el6, "@task.WorkPoints") != null,
+                "setProperty — clé legacy raw non matchée à l'écriture : la forme arobée est créée (T3 préservé)");
     }
 
     // _____ C1 — « @uri » référé en valeur, exploité par les aspects _____

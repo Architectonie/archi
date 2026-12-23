@@ -754,9 +754,18 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 			IDiagramModelArchimateComponent selectedObject = getSelectedConceptComponent();
 			if (selectedObject != null) {
 				LOGGER.info(" Rafraîchissement manuel du DMO sélectionné : " + selectedObject.getName());
-				ProfileChangeHandler.INSTANCE.refreshDMO(selectedObject.getArchimateConcept(), true);
+				// Lot R1 (2026-12-23) — refresh MANUEL = demande explicite : mode force propagé.
+				// La résolution reste sur le thread UI (PlatformUI) ; seule l'observation
+				// Observable (I/O file/HTTP) part dans le pool Iridium global (ArcIridiumManager)
+				// via ArcProfileDecoratorUtils.applyDecoration(..., forceObservable=true).
+				org.artec.activators.ArcPluginLogger.logToView("Refresh DMO",
+						"# refresh manuel demandé pour « " + selectedObject.getName()
+								+ " » (observation forcée, pool Iridium)");
+				ProfileChangeHandler.INSTANCE.refreshDMO(selectedObject.getArchimateConcept(), true, true);
 			} else {
 				LOGGER.warn("Aucun DMO sélectionné pour le rafraîchissement");
+				org.artec.activators.ArcPluginLogger.logToView("Refresh DMO",
+						"# aucun DMO sélectionné — refresh annulé (selectionner un élément du diagramme)");
 			}
 		}
 	}

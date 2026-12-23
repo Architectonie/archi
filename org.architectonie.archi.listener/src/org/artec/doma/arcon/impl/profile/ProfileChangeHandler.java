@@ -116,7 +116,20 @@ public class ProfileChangeHandler extends ArcAbstractHandler implements IProfile
 	 * @param onlyCurrentDiagram Si vrai, limite le refresh aux DMO présents dans le diagramme actif.
 	 */
 	public void refreshDMO(IArchimateConcept element, boolean onlyCurrentDiagram) {
-	    LOGGER.info("    - Start refreshing (limited to current diagram=" + onlyCurrentDiagram + ") for " +
+	    refreshDMO(element, onlyCurrentDiagram, false);
+	}
+
+	/**
+	 * Lot R1 (2026-12-23) — refresh avec mode <b>forceObservable</b> : propagé jusqu'à
+	 * {@code ArcProfileDecoratorUtils.applyDecoration}, qui soumet alors l'observation
+	 * Observable au pool <b>Iridium</b> (manager global existant) avec observation forcée
+	 * (bypass du throttle de pression). Utilisé par « Refresh Selected DMO ».
+	 * La résolution (PlatformUI, parcours des DMO) reste sur le thread UI — seule l'I/O
+	 * d'observation part dans le pool.
+	 */
+	public void refreshDMO(IArchimateConcept element, boolean onlyCurrentDiagram, boolean forceObservable) {
+	    LOGGER.info("    - Start refreshing (limited to current diagram=" + onlyCurrentDiagram
+	    		+ ", forceObservable=" + forceObservable + ") for " +
 	                element.getClass().getSimpleName() + ":" + element.getName());
 
 	    
@@ -159,16 +172,16 @@ public class ProfileChangeHandler extends ArcAbstractHandler implements IProfile
 	                // Vérifier si le DMO correspond à l'élément passé en paramètre
 	                if (dmaoElement != null && dmaoElement.equals(element)) {
 	                    LOGGER.info("Refreshing DMO: " + dmao.getName() + " (ID: " + dmao.getId() + ")");
-	                    refreshSingleDMO(dmao, diagram);
+	                    refreshSingleDMO(dmao, diagram, forceObservable);
 	                }
 	            }
 	            else if (dmc instanceof IDiagramModelArchimateConnection dmac) {
 	                IArchimateConcept dmacElement = dmac.getArchimateConcept();
-	                
+
 	                // Vérifier si le DMO correspond à l'élément passé en paramètre
 	                if (dmacElement != null && dmacElement.equals(element)) {
 	                    LOGGER.info("Refreshing DMO: " + dmacElement.getName() + " (ID: " + dmacElement.getId() + ")");
-	                    refreshSingleDMO(dmac, diagram);
+	                    refreshSingleDMO(dmac, diagram, forceObservable);
 	                }
 	            }
 	        }
@@ -181,26 +194,34 @@ public class ProfileChangeHandler extends ArcAbstractHandler implements IProfile
 	 * @param diagram Le diagramme parent du DMO.
 	 */
 	private void refreshSingleDMO(IDiagramModelArchimateComponent dmo, IDiagramModel diagram) {
-	    // Logique pour rafraîchir visuellement le DMO
-	    // Exemple : Mettre à jour l'affichage, déclencher un repaint, ou notifier les listeners
+	    refreshSingleDMO(dmo, diagram, false);
+	}
 
+	/**
+	 * Lot R1 — refreshSingleDMO avec propagation du mode <b>forceObservable</b> vers
+	 * {@code ArcProfileDecoratorUtils.applyDecoration}. Corrige aussi le no-op silencieux :
+	 * un éditeur introuvable est désormais tracée (warn + log vue).
+	 */
+	private void refreshSingleDMO(IDiagramModelArchimateComponent dmo, IDiagramModel diagram, boolean forceObservable) {
 	    // 1. Récupérer l'éditeur associé au diagramme (si ouvert)
 	    IWorkbenchPage page = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage();
 	    if (page != null) {
 	        IEditorPart editor = page.findEditor(new DiagramEditorInput(diagram));
 	        if (editor instanceof ArchimateDiagramEditor) {
 	            ArchimateDiagramEditor diagramEditor = (ArchimateDiagramEditor) editor;
-	            // Forcer le rafraîchissement de l'éditeur (exemple)
-	            //diagramEditor.getGraphicalViewer().refresh();
 	            LOGGER.warn("@actual : Refreshed DMO in editor: " + diagramEditor.getTitle());
-	            ArcProfileDecoratorUtils.applyDecoration(dmo, dmo.getArchimateConcept());
-	            
-	        }
-	    }
+	            ArcProfileDecoratorUtils.applyDecoration(dmo, dmo.getArchimateConcept(), forceObservable);
 
-	    // 2. Alternative : Notifier les listeners ou déclencher un événement de mise à jour
-	    // (À adapter selon votre architecture)
-	    // Exemple : Fire a custom event or call a refresh method on the DMO
+	        } else {
+	        	// Lot R1 — no-op silencieux corrigé : tracer l'éditeur introuvable.
+	        	LOGGER.warn("Refresh DMO : éditeur non trouvé pour le diagramme de « "
+	        			+ dmo.getName() + " » — rien à rafraîchir (diagramme ouvert ?)");
+	        	org.artec.activators.ArcPluginLogger.logToView("Refresh DMO",
+	        			"# éditeur non trouvé pour « " + dmo.getName() + " » — ouvrir le diagramme puis réessayer");
+	        }
+	    } else {
+	    	LOGGER.warn("Refresh DMO : pas de page active — rien à rafraîchir pour « " + dmo.getName() + " »");
+	    }
 	}
 
 	/**
