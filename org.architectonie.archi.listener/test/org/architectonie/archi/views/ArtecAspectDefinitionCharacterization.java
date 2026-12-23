@@ -29,6 +29,7 @@ public final class ArtecAspectDefinitionCharacterization {
         run("Aspects généralisés CMD/PATH/REPRES/PROJ (2026-12-22)", ArtecAspectDefinitionCharacterization::generalized);
         run("fromKey", ArtecAspectDefinitionCharacterization::fromKey);
         run("Lot M1 — catégories Aspects/Spécialisations & scoping Journey", ArtecAspectDefinitionCharacterization::m1CategoriesAndScoping);
+        run("Lot M2 — propriétaire des properties (coloration Name)", ArtecAspectDefinitionCharacterization::ownerOf);
 
         if (failures != 0) {
             throw new AssertionError(failures + " cas en échec sur " + checks + " checks");
@@ -43,8 +44,8 @@ public final class ArtecAspectDefinitionCharacterization {
         checkEquals("⇄ ADR", ArtecAspectDefinition.ADR.toggleLabel(), "toggle ADR");
         checkEquals("task", ArtecAspectDefinition.TASK.getAspectKey(), "clé task");
         checkEquals("risk", ArtecAspectDefinition.RISK.getAspectKey(), "clé risk");
-        checkEquals(9, ArtecAspectDefinition.values().length,
-                "9 entrées déclarées (7 aspects + 2 spécialisations ADR/Journey — lot M1)");
+        checkEquals(10, ArtecAspectDefinition.values().length,
+                "10 entrées déclarées (7 aspects + 3 spécialisations ADR/Journey/Technical Process — lots M1+M2)");
         // Lot « aspects généralisés » (2026-12-22) — symboles validés utilisateur : ⌘ ➔ ▣ ⧉.
         checkEquals("⌘ Commandable", ArtecAspectDefinition.CMD.toggleLabel(), "toggle Commandable");
         checkEquals("➔ Pathable", ArtecAspectDefinition.PATH.toggleLabel(), "toggle Pathable");
@@ -86,6 +87,17 @@ public final class ArtecAspectDefinitionCharacterization {
         check(ArtecAspectDefinition.JOURNEY.isProfileScoped(), "Journey scopée par profil");
         check(!ArtecAspectDefinition.ADR.isProfileScoped(), "ADR non scopée par profil");
         check(!ArtecAspectDefinition.TASK.isProfileScoped(), "Task non scopée par profil");
+        // Lot M2 — spécialisation Technical Process (FEAT_041, entité transférée vers artec-archi).
+        checkEquals("⚙ Technical Process", ArtecAspectDefinition.TECHNICAL_PROCESS.toggleLabel(), "toggle Technical Process");
+        checkEquals("technicalprocess", ArtecAspectDefinition.TECHNICAL_PROCESS.getAspectKey(), "clé technicalprocess");
+        checkEquals("#FEAT_041", ArtecAspectDefinition.TECHNICAL_PROCESS.featureRef(), "featureRef Technical Process");
+        checkEquals(ArtecAspectDefinition.AspectCategory.SPECIALISATION, ArtecAspectDefinition.TECHNICAL_PROCESS.category(),
+                "Technical Process en catégorie SPECIALISATION (lot M2)");
+        check(ArtecAspectDefinition.TECHNICAL_PROCESS.tooltipText().contains("Spécialisation"),
+                "tooltip Technical Process dit « Spécialisation »");
+        check(ArtecAspectDefinition.TECHNICAL_PROCESS.tooltipText().contains("#FEAT_041"),
+                "tooltip Technical Process référence #FEAT_041");
+        check(!ArtecAspectDefinition.TECHNICAL_PROCESS.isProfileScoped(), "Technical Process non scopée par profil (comme ADR)");
     }
 
     private static void ownsProperty() {
@@ -112,6 +124,18 @@ public final class ArtecAspectDefinitionCharacterization {
         // ADR
         check(ArtecAspectDefinition.ADR.ownsProperty("@adr.Title"), "@adr.Title → adr");
         check(ArtecAspectDefinition.ADR.ownsProperty("@aspect.adr"), "marqueur @aspect.adr → adr");
+        // Lot M2 — Technical Process : formes couvertes (arbitrage utilisateur 2026-12-23).
+        // Forme RÉELLEMENT persistée = @technicalProcess.Statut (getOrEnforceArobaseName met
+        // en minuscule la 1re lettre après @) — découverte par harnais ; variantes de casse
+        // legacy couvertes aussi, sans migration.
+        check(ArtecAspectDefinition.TECHNICAL_PROCESS.ownsProperty("@technicalProcess.Statut"),
+                "@technicalProcess.Statut (forme persistée normalisée) → technicalprocess");
+        check(ArtecAspectDefinition.TECHNICAL_PROCESS.ownsProperty("@TechnicalProcess.Statut"),
+                "@TechnicalProcess.Statut (variante de casse) → technicalprocess");
+        check(ArtecAspectDefinition.TECHNICAL_PROCESS.ownsProperty("TechnicalProcess.Statut"),
+                "TechnicalProcess.Statut (legacy sans @) → technicalprocess");
+        check(!ArtecAspectDefinition.TECHNICAL_PROCESS.ownsProperty("@task.Label"), "@task.Label ↛ technicalprocess");
+        check(!ArtecAspectDefinition.TASK.ownsProperty("@technicalProcess.Statut"), "@technicalProcess.Statut ↛ task");
         // Revue « 3 états » (mineure) : les marqueurs SANS point final sont des matches EXACTS —
         // "@aspect.riskableX" ne doit plus être matché par "@aspect.riskable".
         check(!ArtecAspectDefinition.RISK.ownsProperty("@aspect.riskableX"),
@@ -483,11 +507,48 @@ public final class ArtecAspectDefinitionCharacterization {
                 "M1.1 : une seule spécialisation active sur la Journey (règle métier)");
     }
 
+    /** Lot M2 — ownerOf : propriétaire d'une clé pour la coloration de la colonne Name. */
+    private static void ownerOf() {
+        IArchimateElement bare = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        IArchimateElement journey = IArchimateFactory.eINSTANCE.createImplementationEvent();
+        IProfile pJourney = IArchimateFactory.eINSTANCE.createProfile();
+        pJourney.setName("arc.ArcJourney");
+        journey.getProfiles().add(pJourney);
+        IArchimateElement tp = IArchimateFactory.eINSTANCE.createTechnologyProcess();
+        IProfile pTp = IArchimateFactory.eINSTANCE.createProfile();
+        pTp.setName("arc.ArcTechnicalProcess");
+        tp.getProfiles().add(pTp);
+
+        checkEquals(ArtecAspectDefinition.TECHNICAL_PROCESS,
+                ArtecAspectDefinition.ownerOf("@technicalProcess.Statut", tp),
+                "ownerOf @technicalProcess.Statut → Technical Process (spécialisation)");
+        checkEquals(ArtecAspectDefinition.TECHNICAL_PROCESS,
+                ArtecAspectDefinition.ownerOf("TechnicalProcess.Statut", null),
+                "ownerOf TechnicalProcess.Statut (legacy) → Technical Process");
+        checkEquals(ArtecAspectDefinition.TASK,
+                ArtecAspectDefinition.ownerOf("@task.Label", bare),
+                "ownerOf @task.Label sur entité nue → Task (aspect)");
+        checkEquals(ArtecAspectDefinition.JOURNEY,
+                ArtecAspectDefinition.ownerOf("@task.Label", journey),
+                "ownerOf @task.Label sur une Journey → Journey (spécialisation scopée prioritaire)");
+        checkEquals(ArtecAspectDefinition.ADR,
+                ArtecAspectDefinition.ownerOf("@adr.Title", null), "ownerOf @adr.Title → ADR");
+        checkEquals(ArtecAspectDefinition.RISK,
+                ArtecAspectDefinition.ownerOf("@risk.Level", null), "ownerOf @risk.Level → Risk");
+        check(ArtecAspectDefinition.ownerOf("@natural.Id", null) == null,
+                "ownerOf @natural.Id → null (hors registre)");
+        check(ArtecAspectDefinition.ownerOf("ma cle libre", null) == null,
+                "ownerOf clé libre → null (hors registre)");
+        check(ArtecAspectDefinition.ownerOf(null, null) == null, "ownerOf null → null");
+    }
+
     private static void fromKey() {
         check(ArtecAspectDefinition.fromKey("task") == ArtecAspectDefinition.TASK, "fromKey task");
         check(ArtecAspectDefinition.fromKey("risk") == ArtecAspectDefinition.RISK, "fromKey risk");
         check(ArtecAspectDefinition.fromKey("obs") == ArtecAspectDefinition.OBS, "fromKey obs");
         check(ArtecAspectDefinition.fromKey("adr") == ArtecAspectDefinition.ADR, "fromKey adr");
+        check(ArtecAspectDefinition.fromKey("technicalprocess") == ArtecAspectDefinition.TECHNICAL_PROCESS,
+                "fromKey technicalprocess (lot M2)");
         check(ArtecAspectDefinition.fromKey("inconnu") == null, "fromKey inconnu → null");
         check(ArtecAspectDefinition.fromKey(null) == null, "fromKey null → null");
     }

@@ -7,7 +7,7 @@ import java.util.WeakHashMap;
 import org.apache.commons.logging.Log;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.doma.arcon.ArcFileArterfact;
-import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.entities.ArcTechnicalProcess;
 import org.artec.doma.arcon.IArcPackage;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFileArtefact;
@@ -245,14 +245,19 @@ public class ArcArchimateDiagramEditorUtil {
 	        
 	        arc_group.add(entry_Create_ResourceSimplePeriObserver);
 	        
+	        // @FEAT_041 — lot M2 (2026-12-23) : bouton de Palette Technical Process CONSERVÉ
+	        // (arbitrage utilisateur), masqué si la feature est désactivée (défaut active).
+	        if (org.artec.archi.model.feature.ArcFeatures.isActive(
+	                org.artec.archi.model.feature.ArcFeatureId.FEAT_041_TECHNICAL_PROCESS)) {
 	        PaletteEntry entry_Create_TechnicalProcess = new CombinedTemplateCreationEntry(
 	                org.artec.doma.Messages.Create_TechnicalProcessCommand,
 	                org.artec.doma.Messages.Create_TechnicalProcessCommand,
 	                new ArcArchiDiagramModelFactory(IArcPackage.eINSTANCE.getArcTechnicalProcessCommand()),
 	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcTechnicalProcess.ICON_ARC),
-	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcTechnicalProcess.ICON_ARC_2X)); 
-	        
+	                ArcImageFactory.ImageFactory.getImageDescriptor(ArcTechnicalProcess.ICON_ARC_2X));
+
 	        arc_group.add(entry_Create_TechnicalProcess);
+	        }
 	        
 	       
 	        

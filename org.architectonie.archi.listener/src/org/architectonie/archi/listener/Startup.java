@@ -12,7 +12,7 @@ import org.artec.activators.ArcIWindowListenerImpl;
 import org.artec.activators.ArcPluginLogger;
 import org.artec.doma.ArcArchiProfileUtils;
 import org.artec.doma.arcon.ArcProjectWorkPackage;
-import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.entities.ArcTechnicalProcess;
 import org.artec.doma.arcon.aaa.one.ArcJiraEvent;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplePeriObservedFileArtefact;

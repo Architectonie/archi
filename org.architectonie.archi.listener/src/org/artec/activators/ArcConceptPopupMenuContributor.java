@@ -171,6 +171,9 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					// au Menu Contextuel sur entité (racine), pas dans « Local Aspects ».
 					ArcJourneyFromMenu.fill(vinceExtensionMenu, selectedConcept, selectedComponent);
 					ArcAdrFromMenu.fill(vinceExtensionMenu, selectedConcept);
+					// Lot M2 — spécialisation Technical Process (FEAT_041, entité transférée vers
+					// artec-archi) : sous-menu « From TechnicalProcess » à la racine également.
+					ArcTechnicalProcessFromMenu.fill(vinceExtensionMenu, selectedConcept, selectedComponent);
 
 					// Lot G1 « Fiches » (FEAT_040.1) — sous-menu « Shape... » (libellés anglais) dans
 					// « Local View » : dimensionne la forme sélectionnée sur un format de page A4/A5

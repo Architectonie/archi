@@ -2,7 +2,7 @@ package org.artec.doma.arcon.impl;
 
 import org.artec.doma.arcon.ArcFileArterfact;
 import org.artec.doma.arcon.ArcModel;
-import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.entities.ArcTechnicalProcess;
 import org.artec.doma.arcon.IArcFactory;
 import org.artec.doma.arcon.IArcPackage;
 import org.artec.doma.arcon.abs.IArcLightOn;

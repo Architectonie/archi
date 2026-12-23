@@ -32,7 +32,14 @@ public class ArcControllerOfTask {
 	 * @return
 	 */
 	public static ArcTask createArcon(IArchimateElement archiElement, IDiagramModelArchimateObject dmo) {
-		ArcTask lightArcon = updateArconView(archiElement, dmo);
+		// E6 (pattern E4, calqué ArcControllerOfJourney.createArcon) : CRÉATION EXPLICITE.
+		// Le constructeur ArcTask est désormais sans effet de bord ; le nommage
+		// automatique est posé ici, délibérément, AVANT le label par défaut (qui doit
+		// copier le nom final, comme historiquement où le renommage avait lieu dans
+		// le constructeur au sein d'updateArconView).
+		ArcTask lightArcon = new ArcTask(archiElement);
+		lightArcon.change_or_update_form_from_arcType();
+		applyTaskPresentation(lightArcon, archiElement, dmo);
 	
 		lightArcon.setArobasedProperty(ArcTask.PROPERTY_TASK_WORK_POINTS, "30");
 		lightArcon.setArobasedProperty(ArcTask.PROPERTY_TASK_IMPACT_POINTS, "30");
@@ -51,12 +58,26 @@ public class ArcControllerOfTask {
 	 * @return
 	 */
 	public static ArcTask updateArconView(IArchimateConcept concept, IDiagramModelArchimateComponent dmac) {
+		// E6 : réouverture SANS renommage — le constructeur ArcTask est sans effet de
+		// bord (pattern E4) ; un wrap préserve désormais le renommage utilisateur fait
+		// dans le panel Properties standard.
 		ArcTask lightArcon = new ArcTask(concept);
+		applyTaskPresentation(lightArcon, concept, dmac);
+		return lightArcon;
+	}
+
+	/**
+	 * E6 — Présentation Taskable commune (label par défaut + décor DMO), extraite pour
+	 * être partagée entre {@link #createArcon} (après le nommage explicite) et
+	 * {@link #updateArconView} (réouverture sans renommage).
+	 */
+	private static void applyTaskPresentation(ArcTask lightArcon, IArchimateConcept concept,
+			IDiagramModelArchimateComponent dmac) {
 		if (lightArcon.getProperty(ArcTask.PROPERTY_TASK_LABEL) == null
 				|| lightArcon.getProperty(ArcTask.PROPERTY_TASK_LABEL).isEmpty()) {
 			lightArcon.setArobasedProperty(ArcTask.PROPERTY_TASK_LABEL, concept.getName());
 		}
-	
+
 		if (dmac instanceof IDiagramModelArchimateObject dmao) {
 			// dmao.setFillColor("#16BB2B");
 			ArcTask.forceLabelExpression(dmao);
@@ -64,10 +85,9 @@ public class ArcControllerOfTask {
 			dmao.setLineColor("#441A6E");
 			dmao.setLineStyle(IDiagramModelObject.LINE_STYLE_SOLID);
 			dmao.setLineWidth(3);
-	
+
 			// feedback_on__execute_one_observation(dmao, lightArcon);
 		}
-		return lightArcon;
 	}
 
 	/**

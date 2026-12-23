@@ -26,7 +26,8 @@ import com.archimatetool.model.ITechnologyProcess;
  * <ul>
  *   <li>un <b>symbole</b> évocateur (affiché sur les toggles et dans les menus) ;</li>
  *   <li>sa <b>clé</b> stable ({@code task}, {@code risk}, {@code obs}, {@code cmd},
- *       {@code path}, {@code repres}, {@code projection}, {@code adr}, {@code journey}) ;</li>
+ *       {@code path}, {@code repres}, {@code projection}, {@code adr}, {@code journey},
+ *       {@code technicalprocess}) ;</li>
  *   <li>sa <b>catégorie</b> ({@link AspectCategory}) — voir lot M1 ci-dessous ;</li>
  *   <li>ses <b>profils</b> Archi et ses <b>préfixes de properties</b> — utilisés pour la
  *       détection active et le filtrage des properties ;</li>
@@ -178,7 +179,29 @@ public enum ArtecAspectDefinition {
             + " la spécialisation identifie le type d'entité",
             List.of("arc.ArcJourney"),
             List.of("@task.", "task."),
-            "#FEAT_0013", AspectCategory.SPECIALISATION, true);
+            "#FEAT_0013", AspectCategory.SPECIALISATION, true),
+
+    /**
+     * <b>Spécialisation Technical Process</b> (FEAT_041) — profil {@code arc.ArcTechnicalProcess}
+     * sur TechnologyProcess, propriété {@code @TechnicalProcess.Statut}. Lot M2 (2026-12-23) :
+     * entité transférée du listener vers artec-archi ({@code org.artec.doma.arcon.entities
+     * .ArcTechnicalProcess}) et <b>requalifiée en spécialisation</b> (arbitrage utilisateur :
+     * ce n'est pas un aspect, c'est un type d'entité à profil principal). Son menu est le
+     * sous-menu « From TechnicalProcess » du Menu Contextuel sur entité
+     * ({@code ArcTechnicalProcessFromMenu}) ; le bouton de Palette Artec existant est conservé.
+     * Non scopée par profil (comme ADR) : les préfixes filtrent sur toute entité qui les porte.
+     * <b>Formes couvertes</b> (arbitrage utilisateur 2026-12-23, sans migration) : la forme
+     * <b>réellement persistée</b> est {@code @technicalProcess.Statut} — découvert par harnais :
+     * {@code getOrEnforceArobaseName} ajoute {@code @} et <b>met en minuscule la première
+     * lettre après @</b> (la majuscule du scheme est normalisée) ; on couvre aussi les
+     * variantes de casse legacy {@code @TechnicalProcess.} et {@code TechnicalProcess.}.</p>
+     */
+    TECHNICAL_PROCESS("⚙", "technicalprocess", "Technical Process",
+            "Technical Process — spécialisation de TechnologyProcess (profil arc.ArcTechnicalProcess),"
+            + " propriété @technicalProcess.Statut (forme persistée normalisée)",
+            List.of("arc.ArcTechnicalProcess"),
+            List.of("@technicalProcess.", "@TechnicalProcess.", "TechnicalProcess."),
+            "#FEAT_041", AspectCategory.SPECIALISATION, false);
 
     /** Lot 4G — feature CHAPEAU du « sélecteur d'aspects » dans Properties - Artec (label du
      *  panel). Chaque entrée porte SA PROPRE feature de référence ({@link #featureRef()})
@@ -308,7 +331,9 @@ public enum ArtecAspectDefinition {
                 if (propertyKey.startsWith(prefix)) {
                     return true;
                 }
-            } else if (propertyKey.equals(prefix)) {
+            } else if (org.artec.doma.base.ArcArchiProperties.keysEquivalent(propertyKey, prefix)) {
+                // Lot U1 — marqueurs exacts comparés SANS tenir compte de la casse de la
+                // partie attribuée (arbitrage utilisateur 2026-12-23).
                 return true;
             }
         }
@@ -445,6 +470,7 @@ public enum ArtecAspectDefinition {
      * <ul>
      *   <li>ADR (spécialisation) → Outcome / Driver ;</li>
      *   <li>Journey (spécialisation) → ImplementationEvent ;</li>
+     *   <li>Technical Process (spécialisation, lot M2) → TechnologyProcess ;</li>
      *   <li>Risk → Constraint ;</li>
      *   <li>Task → ImplementationEvent / ApplicationFunction (couvre « Feature », spécialisation
      *       arc.ArcFeature d'ApplicationFunction) ;</li>
@@ -473,6 +499,7 @@ public enum ArtecAspectDefinition {
         return switch (this) {
             case ADR -> el instanceof IOutcome || el instanceof IDriver;
             case JOURNEY -> el instanceof IImplementationEvent;
+            case TECHNICAL_PROCESS -> el instanceof ITechnologyProcess;
             case RISK -> el instanceof IConstraint;
             case TASK -> el instanceof IImplementationEvent || el instanceof IApplicationFunction;
             case CMD -> el instanceof IBusinessProcess || el instanceof IApplicationProcess
@@ -502,5 +529,76 @@ public enum ArtecAspectDefinition {
             return AspectState.ACTIVE;
         }
         return isEligibleOn(concept) ? AspectState.ELIGIBLE_INACTIVE : AspectState.INELIGIBLE;
+    }
+
+    /**
+     * Lot M2 (2026-12-23) — @return l'entrée <b>propriétaire</b> d'une clé de property, pour la
+     * coloration de la colonne Name de Properties - Artec (distinguer les properties reconnues
+     * comme appartenant à un aspect ou à une spécialisation/entité métier, des clés « hors
+     * registre"). Même registre que les toggles du filtre — source unique de vérité.
+     * <ol>
+     *   <li>priorité aux spécialisations <b>scopées par profil</b> portées par le concept
+     *       (ex. {@code @task.*} sur une Journey → {@link #JOURNEY}, pas {@link #TASK}) ;</li>
+     *   <li>sinon première entrée (ordre de déclaration) dont les préfixes matchent ;</li>
+     *   <li>{@code null} si aucune — clé « hors registre ».</li>
+     * </ol>
+     * Pur et headless : testable sans IHM.
+     */
+    public static ArtecAspectDefinition ownerOf(String propertyKey, IArchimateConcept concept) {
+        if (propertyKey == null) {
+            return null;
+        }
+        if (concept != null) {
+            for (ArtecAspectDefinition def : values()) {
+                if (def.category == AspectCategory.SPECIALISATION && def.profileScoped
+                        && def.ownsPropertyOn(concept, propertyKey)) {
+                    return def;
+                }
+            }
+        }
+        for (ArtecAspectDefinition def : values()) {
+            if (def.ownsProperty(propertyKey)) {
+                return def;
+            }
+        }
+        // 3) Lot U1 — clé référée EN VALEUR par des properties d'aspects sur ce concept
+        // (mécanisme « @uri » : une valeur égale à « @uri » référence la property « @uri »,
+        // ex. « @obs.uri » = « @uri » par défaut) : l aspect exploitant devient propriétaire
+        // (premier dans l'ordre de déclaration si plusieurs l exploittent).
+        if (concept != null) {
+            java.util.List<ArtecAspectDefinition> exploitants = aspectsExploitingInValue(concept, propertyKey);
+            if (!exploitants.isEmpty()) {
+                return exploitants.get(0);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Lot U1 (2026-12-23, arbitrage utilisateur « C1 dynamique ») — @return les aspects /
+     * spécialisations qui <b>exploitent</b> la clé {@code key} en la <b>référençant en
+     * valeur</b> sur ce concept : il existe une property du concept appartenant à l'entrée
+     * (préfixes) dont la <b>valeur</b> référence {@code key} (comparaison tolérante
+     * {@link org.artec.doma.base.ArcArchiProperties#keysEquivalent}).
+     * Cas directeur : « @uri » (property {@code ArcFileArterfact.PROPERTY_URI}) référencé par
+     * la valeur de « @obs.uri » → {@link #OBS} l exploite ; « @uri » est alors présenté
+     * (filtre + coloration) dans tous les aspects qui le référencent.
+     * Pur et headless.
+     */
+    public static java.util.List<ArtecAspectDefinition> aspectsExploitingInValue(IArchimateConcept concept, String key) {
+        java.util.List<ArtecAspectDefinition> result = new ArrayList<>();
+        if (concept == null || key == null || !(concept instanceof com.archimatetool.model.IProperties props)) {
+            return result;
+        }
+        for (ArtecAspectDefinition def : values()) {
+            for (com.archimatetool.model.IProperty p : props.getProperties()) {
+                if (def.ownsPropertyOn(concept, p.getKey()) && p.getValue() != null
+                        && org.artec.doma.base.ArcArchiProperties.keysEquivalent(p.getValue().trim(), key)) {
+                    result.add(def);
+                    break;
+                }
+            }
+        }
+        return result;
     }
 }

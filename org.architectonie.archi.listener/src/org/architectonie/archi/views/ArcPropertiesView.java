@@ -880,9 +880,35 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	private org.eclipse.swt.graphics.Font boldFont; // police grasse pour le highlighting des cellules
 
 	/**
-	 * Coloration par cellule (TableItem.setForeground/setFont par colonne) : chaque cellule affichée
-	 * reprend la couleur/gras de la plage syntaxique dominante calculée par le même moteur que la
-	 * barre de filtre et l'éditeur de cellule (@property, ${var}, opérateurs, parenthèses…).
+	 * Lot M2 — @return le concept Archi sous-jacent à l'objet courant (pour le scoping par
+	 * profil de {@link ArtecAspectDefinition#ownerOf}) : le concept du DMO si l'objet courant
+	 * est un composant diagramme, l'élément lui-même s'il est un concept, null sinon.
+	 * ({@code IArchimateModelObject} n'est PAS un {@code IArchimateConcept} dans cette version
+	 * d'Archi — d'où cette résolution explicite.)
+	 */
+	private com.archimatetool.model.IArchimateConcept currentConcept() {
+		if (currentObject instanceof com.archimatetool.model.IDiagramModelArchimateComponent dmac) {
+			return dmac.getArchimateConcept();
+		}
+		if (currentObject instanceof com.archimatetool.model.IArchimateConcept c) {
+			return c;
+		}
+		return null;
+	}
+
+	/**
+	 * Coloration par cellule (TableItem.setForeground/setFont par colonne) :
+	 * <ul>
+	 *   <li><b>colonne Name (lot M2)</b> : colorée par <b>propriétaire</b> via
+	 *       {@link ArtecAspectDefinition#ownerOf} — violet gras = spécialisation (type
+	 *       d'entité), jaune = aspect, gris = hors registre (arbitrage utilisateur
+	 *       2026-12-23 : distinguer les properties reconnues d'un aspect ou d'une entité
+	 *       métier) ;</li>
+	 *   <li><b>colonne Value</b> : reprend la couleur/gras de la plage syntaxique dominante
+	 *       calculée par le même moteur que la barre de filtre et l'éditeur de cellule
+	 *       (@property, ${var}, opérateurs, parenthèses…), plus le vert de confirmation
+	 *       des pourcentages {@code @task.Completion} (lot 4F).</li>
+	 * </ul>
 	 * Pas d'owner draw texte => aucun chevauchement d'affichage.
 	 */
 	/**
@@ -914,7 +940,17 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	 */
 	static boolean matchesAspectFilter(String propertyKey, ArtecAspectDefinition aspect,
 			IArchimateConcept concept) {
-		return aspect == null || aspect.ownsPropertyOn(concept, propertyKey);
+		if (aspect == null) {
+			return true;
+		}
+		if (aspect.ownsPropertyOn(concept, propertyKey)) {
+			return true;
+		}
+		// Lot U1 (arbitrage « C1 dynamique ») — une clé référée EN VALEUR (mécanisme « @uri » :
+		// « @obs.uri » = « @uri ») est présentée dans tous les aspects qui l'exploitent :
+		// la property passe le filtre de l'aspect si une property de cet aspect la référence
+		// en valeur sur le concept courant.
+		return ArtecAspectDefinition.aspectsExploitingInValue(concept, propertyKey).contains(aspect);
 	}
 
 	private void applyCellColors() {
@@ -957,6 +993,28 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		if (text == null || text.isEmpty()) {
 			item.setForeground(col, null);
 			item.setFont(col, null);
+			return;
+		}
+		// Lot M2 (2026-12-23) — colonne Name colorée par PROPRIÉTAIRE (arbitrage utilisateur :
+		// distinguer les @properties reconnues comme appartenant à un aspect ou à une entité
+		// métier/spécialisation) : même registre ArtecAspectDefinition que les toggles du
+		// filtre. Sémantique 3 états réutilisant la palette existante :
+		//   violet gras (TYPE_FG)      = spécialisation (type d'entité : Journey, ADR, Technical Process…) ;
+		//   jaune (PROPERTY_KNOWN_FG)  = aspect (Task, Risk, Observable, Commandable…) ;
+		//   gris (HINT_FG)             = hors registre (clé sans propriétaire connu).
+		// La colonne Value conserve la coloration syntaxique (et le vert % de Completion).
+		if (col == 0) {
+			ArtecAspectDefinition owner = ArtecAspectDefinition.ownerOf(text, currentConcept());
+			if (owner == null) {
+				item.setForeground(col, consolePalette.hintFg);
+				item.setFont(col, null);
+			} else if (owner.category() == ArtecAspectDefinition.AspectCategory.SPECIALISATION) {
+				item.setForeground(col, consolePalette.typeFg);
+				item.setFont(col, boldFont);
+			} else {
+				item.setForeground(col, consolePalette.propertyKnownFg);
+				item.setFont(col, null);
+			}
 			return;
 		}
 		// Lot 4F-A3 : confirmation verte — @task.Completion reconnu comme pourcentage.

@@ -8,7 +8,7 @@ import java.util.Set;
 import org.artec.doma.arcon.ArcFileArterfact;
 import org.artec.doma.arcon.ArcModel;
 import org.artec.doma.arcon.ArcProjectWorkPackage;
-import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.entities.ArcTechnicalProcess;
 import org.artec.doma.arcon.IArcPackage;
 import org.artec.doma.arcon.aaa.one.ArcJiraEvent;
 import org.artec.doma.arcon.aspects.base.taskable.ArcTaskEventControl;
@@ -227,6 +227,12 @@ public class ArcArchiDiagramModelFactory extends ArchimateDiagramModelFactory im
 
 					break;
 				case ArcTechnicalProcess.ARC_TYPE:
+					// @FEAT_041 — lot M2 (2026-12-23) : même pattern de gating que FEAT_0013
+					// (throw IllegalArgumentException si désactivée, après createBaseObject).
+					if (!org.artec.archi.model.feature.ArcFeatures.isActive(
+							org.artec.archi.model.feature.ArcFeatureId.FEAT_041_TECHNICAL_PROCESS)) {
+						throw new IllegalArgumentException("Marker Arc inconnu (FEAT_041 désactivée): " + type);
+					}
 					newArcon = ArcTechnicalProcess.createArcon(archiElement, dmo);
 					break;
 				case ArcSimplePeriObservedFileArtefact.ARC_TYPE:

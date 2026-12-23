@@ -1,6 +1,6 @@
 package org.artec.doma.arcon.aspects.commandable;
 
-import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.entities.ArcTechnicalProcess;
 import org.artec.doma.arcon.aspects.base.commandable.IArcCommandAble;
 
 import com.archimatetool.model.IArchimateConcept;

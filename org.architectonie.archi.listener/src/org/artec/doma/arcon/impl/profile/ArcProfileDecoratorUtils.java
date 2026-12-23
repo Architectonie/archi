@@ -5,7 +5,7 @@ import java.util.List;
 import org.artec.doma.ArcArchiProfileUtils;
 import org.artec.doma.arcon.ArcComputedWorkPoints;
 import org.artec.doma.arcon.ArcProjectWorkPackage;
-import org.artec.doma.arcon.ArcTechnicalProcess;
+import org.artec.doma.arcon.entities.ArcTechnicalProcess;
 import org.artec.doma.arcon.aaa.one.ArcTaskEvent;
 import org.artec.doma.arcon.aspects.base.observable.abs.IArcResourceSimplObservable;
 import org.artec.doma.arcon.aspects.base.observable.base.ArcSimplObservedFileArtefact;
@@ -86,7 +86,11 @@ public class ArcProfileDecoratorUtils {
 			if (profileName.equals(ArcArchiProfileUtils.ARC_PROFILE__FEATURE.getName())) {
 				ArcLightArcOnArchiElement newArcon = ArcFeature.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
 			} else if (profileName.equals(org.architectonie.archi.listener.Startup.ARC_PROFILE__TECHNICAL_PROCESS.getName())) {
-				ArcLightArcOnArchiElement newArcon = ArcTechnicalProcess.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+				// @FEAT_041 — lot M2 (2026-12-23) : décoration Technical Process gateée (défaut active).
+				if (org.artec.archi.model.feature.ArcFeatures.isActive(
+						org.artec.archi.model.feature.ArcFeatureId.FEAT_041_TECHNICAL_PROCESS)) {
+					ArcLightArcOnArchiElement newArcon = ArcTechnicalProcess.createArcon((IArchimateElement)concept, (IDiagramModelArchimateObject)dmao);
+				}
 			} else if (profileName.equals(org.architectonie.archi.listener.Startup.ARC_PROFILE__ARTEFACT_SIMPLE_FILE_OBSERVED.getName())) {
 				isObserved = true;
 				ArcLightArcOnArchiElement newArcon = ArcSimplObservedFileArtefact.createArcon(concept, (IDiagramModelArchimateObject)dmao);
