@@ -14,6 +14,7 @@ import com.archimatetool.model.IGrouping;
 import com.archimatetool.model.IImplementationEvent;
 import com.archimatetool.model.IOutcome;
 import com.archimatetool.model.IProfile;
+import com.archimatetool.model.IProperties;
 import com.archimatetool.model.IProperty;
 import com.archimatetool.model.ITechnologyProcess;
 
@@ -544,6 +545,66 @@ public enum ArtecAspectDefinition {
             return AspectState.ACTIVE;
         }
         return isEligibleOn(concept) ? AspectState.ELIGIBLE_INACTIVE : AspectState.INELIGIBLE;
+    }
+
+    // ===== Détection sur un porteur de properties QUELCONQUE (concept Archimate OU Group) =====
+    // Un IDiagramModelGroup porte ses PROPRES properties (IProperties EMF) sans concept Archimate :
+    // ces variantes lisent le porteur de properties directement, pour que les aspects portés par un
+    // Group (ex. Visual et ses @visual.*) soient détectés ACTIVE dans Properties - Artec.
+    // Additif : les méthodes IArchimateConcept existantes sont inchangées (aucun risque pour les
+    // appelants menus/contributor). Pour un concept, stateOnProperties == stateOn (mêmes règles).
+
+    /** Détection d'activation sur un porteur IProperties quelconque (concept OU Group). */
+    public boolean isActiveOnProperties(IProperties holder) {
+        if (holder == null) {
+            return false;
+        }
+        if (holder instanceof IArchimateConcept concept && hasAnyProfile(concept)) {
+            return true;
+        }
+        if (profileScoped) {
+            return false;
+        }
+        if (holder.getProperties() != null) {
+            for (IProperty property : holder.getProperties()) {
+                if (ownsProperty(property.getKey())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * État « 3 états » sur un porteur IProperties quelconque (concept OU Group).
+     * <p>Pour un concept, délègue l'éligibilité à {@link #isEligibleOn(IArchimateConcept)} (règles
+     * de type inchangées). Pour un non-concept (ex. {@code IDiagramModelGroup}), seuls les aspects
+     * « tout support » (Observable/Pathable/Representable/Visual) sont éligibles — les aspects de
+     * type métier (Risk/Task/…) restent INELIGIBLE sur un simple conteneur visuel.</p>
+     */
+    public AspectState stateOnProperties(IProperties holder) {
+        if (holder == null) {
+            return AspectState.INELIGIBLE;
+        }
+        if (isActiveOnProperties(holder)) {
+            return AspectState.ACTIVE;
+        }
+        if (holder instanceof IArchimateConcept concept) {
+            return isEligibleOn(concept) ? AspectState.ELIGIBLE_INACTIVE : AspectState.INELIGIBLE;
+        }
+        boolean toutSupport = (this == OBS || this == PATH || this == REPRES || this == VISUAL);
+        return toutSupport ? AspectState.ELIGIBLE_INACTIVE : AspectState.INELIGIBLE;
+    }
+
+    /** @return les entrées actives sur un porteur IProperties quelconque (concept OU Group). */
+    public static List<ArtecAspectDefinition> activeAspectsOnProperties(IProperties holder) {
+        List<ArtecAspectDefinition> actives = new ArrayList<>();
+        for (ArtecAspectDefinition aspect : values()) {
+            if (aspect.isActiveOnProperties(holder)) {
+                actives.add(aspect);
+            }
+        }
+        return actives;
     }
 
     /**

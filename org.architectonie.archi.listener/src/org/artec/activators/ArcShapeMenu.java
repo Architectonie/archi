@@ -13,7 +13,7 @@ import org.eclipse.jface.action.MenuManager;
 import org.soe.geom.PageFormat;
 
 import com.archimatetool.model.IArchimateModel;
-import com.archimatetool.model.IDiagramModelArchimateComponent;
+import com.archimatetool.model.IDiagramModelComponent;
 import com.archimatetool.model.IDiagramModelObject;
 
 /**
@@ -54,7 +54,7 @@ public final class ArcShapeMenu {
      * et si FEAT_040 est active. Une entrée par {@link PageFormat} (libellé anglais).
      * Intègre également le sous-menu « Label... » (FEAT_042 LabelFit).
      */
-    public static void fill(IMenuManager localViewMenu, IDiagramModelArchimateComponent selectedComponent) {
+    public static void fill(IMenuManager localViewMenu, IDiagramModelComponent selectedComponent) {
         if (!(selectedComponent instanceof IDiagramModelObject dmo)) {
             return;
         }

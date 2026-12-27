@@ -272,7 +272,7 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
      */
     private void installLinkWithModelsToggle(Composite parent) {
         // Widgets de synchro DANS la toolbar de la vue (bordure titre/fermeture du tab) :
-        // actions CHECK avec TEXTE + icône flèche vers le haut standard RCP.
+        // actions CHECK avec TEXTE + icône d'état (flèche = inactif, « linked » = actif) — refreshSyncIcon.
         org.eclipse.jface.action.Action linkModels =
                 new org.eclipse.jface.action.Action("Search -> Models", org.eclipse.jface.action.IAction.AS_CHECK_BOX) {
             @Override
@@ -280,10 +280,11 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
                 linkWithModels = isChecked();
                 transferTextToModels(linkWithModels ? lastSearchTerms : "");
                 ArcPluginLogger.logToView("#FEAT_034 Link to Models " + (linkWithModels ? "ACTIVÉ (filtre imposé à Models)" : "désactivé (filtre levé)"));
+                refreshSyncIcon(this);
             }
         };
         linkModels.setToolTipText("Sens Search -> Models : le filtre de Search - Artec s'impose à la recherche de la vue Models (#FEAT_034)");
-        setUpArrow(linkModels);
+        refreshSyncIcon(linkModels);
         getViewSite().getActionBars().getToolBarManager().add(linkModels);
 
         org.eclipse.jface.action.Action linkProps =
@@ -309,18 +310,27 @@ public class SearchArtecView extends ViewPart implements IArtecViewPart {
                 } else {
                     ArcPluginLogger.logToView("#FEAT_034 Link to Properties désactivé");
                 }
+                refreshSyncIcon(this);
             }
         };
         linkProps.setToolTipText("Sens Search -> Properties (Artec) : la sélection d'un résultat y est visualisée (#FEAT_034)");
-        setUpArrow(linkProps);
+        refreshSyncIcon(linkProps);
         getViewSite().getActionBars().getToolBarManager().add(linkProps);
     }
 
-    /** Icône standard RCP « flèche vers le haut » sur une action de la toolbar de la vue. */
-    private static void setUpArrow(org.eclipse.jface.action.Action action) {
+    /**
+     * Icône d'état d'une action de synchro de la toolbar : « linked » quand l'action est
+     * cochée (synchro active), « flèche vers le haut » sinon. Simple bascule entre deux
+     * icônes existantes — pas de teintage pixel (un ToolItem de toolbar ne permet pas de
+     * colorer le label ni une bordure ; arbitrage utilisateur 2026-12-27, option A).
+     */
+    private static void refreshSyncIcon(org.eclipse.jface.action.Action action) {
         try {
+            String icon = action.isChecked()
+                    ? com.archimatetool.editor.ui.IArchiImages.ICON_LINKED
+                    : com.archimatetool.editor.ui.IArchiImages.ICON_NAVIGATOR_UPWARD;
             action.setImageDescriptor(com.archimatetool.editor.ui.IArchiImages.ImageFactory
-                    .getImageDescriptor(com.archimatetool.editor.ui.IArchiImages.ICON_NAVIGATOR_UPWARD));
+                    .getImageDescriptor(icon));
         } catch (Throwable ignored) {
         }
     }

@@ -567,6 +567,20 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 			ArcRefactorMenu.fill(localAspectsMenu, viewer);
 			localViewMenu.add(new RefreshSelectedDMOAction());
 
+			// FEAT_043/040 — Objet visuel SANS concept Archimate (ex. IDiagramModelGroup) :
+			// exposer « Shape... » / « Gravitic... » dans « Local View ». Un Group porte ses
+			// propres properties @visual.* (IProperties EMF persistées) ; la chaîne Shape/
+			// Gravitic travaille sur IDiagramModelObject et résout le porteur de propriétés
+			// (concept pour un ArchimateObject, le Group lui-même pour un Group).
+			IDiagramModelObject selectedVisualDmo = getSelectedDiagramObject();
+			if (selectedVisualDmo != null) {
+				ArcShapeMenu.fill(localViewMenu, selectedVisualDmo);
+				ArcGraviticMenu.fill(localViewMenu, selectedVisualDmo);
+				// FEAT_044 — menu d'aspect « as @ Visual @ » pour un Group (artefact visuel sans
+				// concept) dans « Local Aspects » : Clean/Complete @visual.* Group-aware.
+				ArcGroupVisualMenu.fill(localAspectsMenu, selectedVisualDmo);
+			}
+
 			MenuManager globalViewMenu = new MenuManager("Global View", "global.view.menu");
 			globalMenu.add(globalViewMenu);
 			globalViewMenu.add(new RefreshAllDMOAction());
@@ -948,6 +962,25 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					if (concept != null) {
 						return diagramCompo;
 					}
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Récupère le premier DiagramObject visuel sélectionné (Group, ArchimateObject, ...),
+	 * qu'il porte ou non un concept Archimate. À la différence de
+	 * {@link #getSelectedConceptComponent()}, accepte un {@code IDiagramModelGroup}
+	 * (objet visuel sans concept) — utilisé pour exposer Shape/Gravitic sur un Group.
+	 */
+	private IDiagramModelObject getSelectedDiagramObject() {
+		for (Object selected : viewer.getSelectedEditParts()) {
+			if (selected instanceof EditPart) {
+				EditPart editPart = (EditPart) selected;
+				Object model = editPart.getModel();
+				if (model instanceof IDiagramModelObject dmo) {
+					return dmo;
 				}
 			}
 		}

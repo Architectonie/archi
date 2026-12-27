@@ -24,7 +24,7 @@ import org.soe.geom.GraviticNode;
 
 import com.archimatetool.model.IArchimateModel;
 import com.archimatetool.model.IBounds;
-import com.archimatetool.model.IDiagramModelArchimateComponent;
+import com.archimatetool.model.IDiagramModelComponent;
 import com.archimatetool.model.IDiagramModelObject;
 
 /**
@@ -77,7 +77,7 @@ public final class ArcGraviticMenu {
      * Remplit le sous-menu « Gravitic... » si un DiagramObject est sélectionné
      * et si FEAT_043 est active.
      */
-    public static void fill(IMenuManager menu, IDiagramModelArchimateComponent selectedComponent) {
+    public static void fill(IMenuManager menu, IDiagramModelComponent selectedComponent) {
         if (!ArcFeatures.isActive(ArcFeatureId.FEAT_043_GRAVITIC)) {
             return;
         }

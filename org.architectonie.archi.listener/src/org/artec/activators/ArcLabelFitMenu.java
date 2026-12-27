@@ -13,7 +13,7 @@ import org.eclipse.jface.action.MenuManager;
 import org.soe.geom.LabelFitMode;
 
 import com.archimatetool.model.IArchimateModel;
-import com.archimatetool.model.IDiagramModelArchimateComponent;
+import com.archimatetool.model.IDiagramModelComponent;
 import com.archimatetool.model.IDiagramModelObject;
 
 /**
@@ -62,7 +62,7 @@ public final class ArcLabelFitMenu {
      * @param shapeMenu          le menu « Shape... » parent
      * @param selectedComponent  le composant sélectionné
      */
-    public static void fill(IMenuManager shapeMenu, IDiagramModelArchimateComponent selectedComponent) {
+    public static void fill(IMenuManager shapeMenu, IDiagramModelComponent selectedComponent) {
         if (!ArcFeatures.isActive(ArcFeatureId.FEAT_042_LABEL_FIT)) {
             return;
         }

@@ -195,8 +195,10 @@ public final class ArcAspectMenus {
 	 *   <li>priorité croissante (0 pour tous actuellement), puis nom d'aspect
 	 *       normalisé alphabétiquement, puis libellé et id pour un ordre déterministe ;</li>
 	 *   <li>les menus standards et legacy sont triés dans leurs emplacements existants ;</li>
-	 *   <li>{@code ..default-valued properties..} et {@code o Refatoe o}, ainsi que
-	 *       les actions et autres contributions non-menu, conservent leur position.</li>
+	 *   <li>{@code ..default-valued properties..} puis {@code o Refatoe o} sont <b>épinglés
+	 *       en tête</b>, dans cet ordre, avant les menus d'aspects triés (arbitrage
+	 *       utilisateur) ; les actions et autres contributions non-menu conservent leur
+	 *       emplacement relatif.</li>
 	 * </ul>
 	 * L'appel est idempotent : aucun item n'est reconstruit si l'ordre est déjà correct.
 	 */
@@ -205,16 +207,33 @@ public final class ArcAspectMenus {
 			return;
 		}
 		IContributionItem[] items = parent.getItems();
-		List<MenuManager> sortedMenus = new ArrayList<>();
+
+		// 1) Isoler les deux menus d'entête « épinglés » : ..default-valued properties..
+		//    puis o-o Refactor — ils doivent TOUJOURS ouvrir "Local Aspects", dans cet
+		//    ordre, avant les menus d'aspects triés (arbitrage utilisateur), quel que soit
+		//    le nombre de menus triables et l'ordre de remplissage des contributeurs.
+		IContributionItem defaultValued = null;
+		IContributionItem refactor = null;
+		List<IContributionItem> rest = new ArrayList<>();
 		for (IContributionItem item : items) {
+			String id = item.getId();
+			if (DEFAULT_VALUED_PROPERTIES_MENU_ID.equals(id)) {
+				defaultValued = item;
+			} else if (ArcRefactorMenu.REFACTOR_MENU_ID.equals(id)) {
+				refactor = item;
+			} else {
+				rest.add(item);
+			}
+		}
+
+		// 2) Trier les sous-menus d'aspect triables parmi « rest » (les contributions non
+		//    triables — actions, séparateurs, menus non-aspect — conservent leur emplacement).
+		List<MenuManager> sortedMenus = new ArrayList<>();
+		for (IContributionItem item : rest) {
 			if (isSortableAspectMenu(item)) {
 				sortedMenus.add((MenuManager) item);
 			}
 		}
-		if (sortedMenus.size() < 2) {
-			return;
-		}
-
 		Comparator<MenuManager> order = Comparator
 				.comparingInt(ArcAspectMenus::aspectPriority)
 				.thenComparing(menu -> normalizedAspectName(menu.getMenuText()))
@@ -224,12 +243,27 @@ public final class ArcAspectMenus {
 						Comparator.nullsFirst(Comparator.naturalOrder()));
 		sortedMenus.sort(order);
 
-		boolean changed = false;
+		// 3) Ordre cible : default-valued, Refactor, puis « rest » (menus d'aspects triés).
+		List<IContributionItem> target = new ArrayList<>();
+		if (defaultValued != null) {
+			target.add(defaultValued);
+		}
+		if (refactor != null) {
+			target.add(refactor);
+		}
 		int sortedIndex = 0;
-		for (IContributionItem item : items) {
-			if (isSortableAspectMenu(item) && item != sortedMenus.get(sortedIndex++)) {
-				changed = true;
-				break;
+		for (IContributionItem item : rest) {
+			target.add(isSortableAspectMenu(item) ? sortedMenus.get(sortedIndex++) : item);
+		}
+
+		// 4) Idempotence : ne rien reconstruire si l'ordre est déjà correct.
+		boolean changed = target.size() != items.length;
+		if (!changed) {
+			for (int i = 0; i < items.length; i++) {
+				if (target.get(i) != items[i]) {
+					changed = true;
+					break;
+				}
 			}
 		}
 		if (!changed) {
@@ -237,9 +271,8 @@ public final class ArcAspectMenus {
 		}
 
 		parent.removeAll();
-		sortedIndex = 0;
-		for (IContributionItem item : items) {
-			parent.add(isSortableAspectMenu(item) ? sortedMenus.get(sortedIndex++) : item);
+		for (IContributionItem item : target) {
+			parent.add(item);
 		}
 	}
 

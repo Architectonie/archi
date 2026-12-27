@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.artec.activators.ArcPluginLogger;
+import org.artec.doma.arcon.ArcGenericArchifieds;
 import org.artec.doma.arcon.aspects.base.taskable.ArcCompletionParser;
 import org.architectonie.archi.proprio.ArcPropertiesEmitGraft;
 import org.artec.archi.console.ArcConsoleFilter;
@@ -30,6 +31,8 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.graphics.Color;
 import org.architectonie.archi.views.console.ArcConsoleColorRegistry;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.ToolBar;
@@ -45,6 +48,7 @@ import com.archimatetool.editor.model.commands.EObjectFeatureCommand;
 import com.archimatetool.editor.ui.IArchiImages;
 import com.archimatetool.editor.views.tree.ITreeModelView;
 import com.archimatetool.model.IArchimateConcept;
+import com.archimatetool.model.IArchimateElement;
 import com.archimatetool.model.IArchimateFactory;
 import com.archimatetool.model.IArchimateModelObject;
 import com.archimatetool.model.IArchimatePackage;
@@ -168,6 +172,7 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 			b.setToolTipText(aspect.tooltipText());
 			b.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 			b.addListener(SWT.Selection, ev -> applyAspectFilter(aspect));
+			b.addListener(SWT.MenuDetect, ev -> showAspectPropsPopup(b, aspect, ev));
 			aspectToggleButtons.put(aspect, b);
 		}
 
@@ -189,6 +194,7 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 			b.setToolTipText(aspect.tooltipText());
 			b.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 			b.addListener(SWT.Selection, ev -> applyAspectFilter(aspect));
+			b.addListener(SWT.MenuDetect, ev -> showAspectPropsPopup(b, aspect, ev));
 			aspectToggleButtons.put(aspect, b);
 		}
 
@@ -880,6 +886,56 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	private org.eclipse.swt.graphics.Font boldFont; // police grasse pour le highlighting des cellules
 
 	/**
+	 * Popup-menu contextuel (clic droit / MenuDetect) sur un bouton de filtrage
+	 * d'aspect : actions sur les <b>properties à valeur par défaut</b> de l'aspect
+	 * (Clean / Complete), via {@link ArcGenericArchifieds} sur le concept courant.
+	 * Les actions sont <b>grisées</b> si l'aspect n'a pas de properties à défaut sur
+	 * le concept courant (ex. obs, cmd… n'ont pas de Control déclarant des défauts).
+	 *
+	 * <p>Le popup est recréé à chaque ouverture (état enabled recalculé) et disposé
+	 * à sa fermeture (asyncExec pour ne pas le disposer pendant le dispatch).</p>
+	 */
+	private void showAspectPropsPopup(Button button, ArtecAspectDefinition aspect,
+			org.eclipse.swt.widgets.Event event) {
+		IArchimateConcept concept = currentConcept();
+		IArchimateElement element = (concept instanceof IArchimateElement el) ? el : null;
+		String prefix = aspect.getAspectKey();
+		boolean hasDefaults = element != null
+				&& ArcGenericArchifieds.hasDefaultValuedProperties(element, prefix);
+
+		Menu popup = new Menu(button.getShell(), SWT.POP_UP);
+		MenuItem cleanItem = new MenuItem(popup, SWT.PUSH);
+		cleanItem.setText(ArcGenericArchifieds.CLEAN_DEFAULT_VALUED_ACTION + " — " + aspect.toggleLabel());
+		cleanItem.setEnabled(hasDefaults);
+		cleanItem.addListener(SWT.Selection, e -> {
+			if (element != null) {
+				int removed = ArcGenericArchifieds.cleanDefaultValuedProperties(element, prefix);
+				System.out.println("[Properties-Artec] clean " + prefix + " : " + removed + " propriété(s)");
+				refreshFromModel();
+			}
+		});
+		MenuItem completeItem = new MenuItem(popup, SWT.PUSH);
+		completeItem.setText(ArcGenericArchifieds.COMPLETE_DEFAULT_VALUED_ACTION + " — " + aspect.toggleLabel());
+		completeItem.setEnabled(hasDefaults);
+		completeItem.addListener(SWT.Selection, e -> {
+			if (element != null) {
+				int added = ArcGenericArchifieds.completeWithDefaultProperties(element, prefix);
+				System.out.println("[Properties-Artec] complete " + prefix + " : " + added + " propriété(s)");
+				refreshFromModel();
+			}
+		});
+		// Positionner le popup au curseur (x/y de l'événement MenuDetect = coordonnées écran)
+		popup.setLocation(event.x, event.y);
+		popup.setVisible(true);
+		// Disposer le menu jetable à sa fermeture (différé pour sortir du dispatch)
+		popup.addListener(SWT.Hide, e -> button.getDisplay().asyncExec(() -> {
+			if (!popup.isDisposed()) {
+				popup.dispose();
+			}
+		}));
+	}
+
+	/**
 	 * Lot M2 — @return le concept Archi sous-jacent à l'objet courant (pour le scoping par
 	 * profil de {@link ArtecAspectDefinition#ownerOf}) : le concept du DMO si l'objet courant
 	 * est un composant diagramme, l'élément lui-même s'il est un concept, null sinon.
@@ -1070,14 +1126,14 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	 * n'est plus ACTIVE sur la nouvelle entité, le filtre est réinitialisé sur « Tous ».
 	 */
 	private void updateAspectToggleStates() {
-		IArchimateConcept concept = (currentObject instanceof IArchimateConcept c) ? c : null;
+		IProperties holder = (currentObject instanceof IProperties p) ? p : null; // concept OU Group
 		for (java.util.Map.Entry<ArtecAspectDefinition, Button> entry : aspectToggleButtons.entrySet()) {
 			ArtecAspectDefinition aspect = entry.getKey();
 			Button b = entry.getValue();
 			if (b == null || b.isDisposed()) {
 				continue;
 			}
-			ArtecAspectDefinition.AspectState state = aspect.stateOn(concept);
+			ArtecAspectDefinition.AspectState state = aspect.stateOnProperties(holder);
 			switch (state) {
 				case ACTIVE -> {
 					b.setEnabled(true);
@@ -1099,7 +1155,7 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 		}
 		// Si le filtre courant porte sur un aspect qui n'est plus ACTIVE, revenir à « Tous ».
 		if (currentAspectFilter != null
-				&& currentAspectFilter.stateOn(concept) != ArtecAspectDefinition.AspectState.ACTIVE) {
+				&& currentAspectFilter.stateOnProperties(holder) != ArtecAspectDefinition.AspectState.ACTIVE) {
 			// Revue rev-aspects4 R5 : le reset était SILENCIEUX — on le trace désormais.
 			ArcPluginLogger.logToView("#FEAT_024 filtre d'aspect réinitialisé (« Tous ») : l'aspect "
 					+ currentAspectFilter.toggleLabel() + " n'est plus ACTIVE sur l'entité courante");
@@ -1133,8 +1189,9 @@ public class ArcPropertiesView extends ViewPart implements IArtecViewPart, org.e
 	/** Lot 4G.2 — Texte des entrées actives sur l'entité courante (distinguabilité), pour le status.
 	 *  Lot M1.1 : la spécialisation active (unique, règle métier) est listée EN PREMIER. */
 	private String activeAspectsText() {
-		if (currentObject instanceof IArchimateConcept concept) {
-			List<ArtecAspectDefinition> actives = ArtecAspectDefinition.activeAspectsOn(concept);
+		IProperties holder = (currentObject instanceof IProperties p) ? p : null;
+		if (holder != null) {
+			List<ArtecAspectDefinition> actives = ArtecAspectDefinition.activeAspectsOnProperties(holder);
 			if (actives.isEmpty()) {
 				return "";
 			}
