@@ -45,8 +45,6 @@ public final class ArcShapeMenu {
 
     /** Id stable du sous-menu « Shape... ». */
     public static final String MENU_ID = "local.view.shape.menu";
-    /** Libellé du sous-menu (anglais, arbitrage utilisateur). */
-    public static final String MENU_LABEL = "Shape...";
 
     private ArcShapeMenu() {
     }
@@ -54,28 +52,37 @@ public final class ArcShapeMenu {
     /**
      * Remplit le sous-menu « Shape... » dans « Local View » si un DiagramObject est sélectionné
      * et si FEAT_040 est active. Une entrée par {@link PageFormat} (libellé anglais).
+     * Intègre également le sous-menu « Label... » (FEAT_042 LabelFit).
      */
     public static void fill(IMenuManager localViewMenu, IDiagramModelArchimateComponent selectedComponent) {
-        if (!ArcFeatures.isActive(ArcFeatureId.FEAT_040_FICHES)) {
-            return;
-        }
         if (!(selectedComponent instanceof IDiagramModelObject dmo)) {
             return;
         }
-        MenuManager shapeMenu = new MenuManager(MENU_LABEL, MENU_ID);
-        for (PageFormat format : PageFormat.values()) {
-            Action action = new Action(format.label()) {
-                @Override
-                public void run() {
-                    applyFormat(dmo, format);
-                }
-            };
-            // Règle skill feature-registry n°7 : référencer la feature dans l'IHM avec « # ».
-            action.setToolTipText("Resize shape to the usable area of " + format.label()
-                    + " (position unchanged, undoable) — #FEAT_040");
-            shapeMenu.add(action);
+        MenuManager shapeMenu = new MenuManager(Messages.ShapeMenu_label, MENU_ID);
+
+        // _____ FEAT_040 — Formats de page A4/A5 (Fiches) _____
+        if (ArcFeatures.isActive(ArcFeatureId.FEAT_040_FICHES)) {
+            for (PageFormat format : PageFormat.values()) {
+                Action action = new Action(format.label()) {
+                    @Override
+                    public void run() {
+                        applyFormat(dmo, format);
+                    }
+                };
+                // Règle skill feature-registry n°7 : référencer la feature dans l'IHM avec « # ».
+                action.setToolTipText(Messages.ShapeMenu_tooltip_prefix + " " + format.label()
+                        + " " + Messages.ShapeMenu_tooltip_suffix + " — #FEAT_040");
+                shapeMenu.add(action);
+            }
         }
-        localViewMenu.add(shapeMenu);
+
+        // _____ FEAT_042 — LabelFit (sous-menu « Label... ») _____
+        ArcLabelFitMenu.fill(shapeMenu, selectedComponent);
+
+        // N'ajouter le menu Shape... que s'il a au moins une entrée
+        if (shapeMenu.getItems().length > 0) {
+            localViewMenu.add(shapeMenu);
+        }
     }
 
     /**

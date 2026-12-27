@@ -178,7 +178,13 @@ public class ArcConceptPopupMenuContributor implements IMenuListener {
 					// Lot G1 « Fiches » (FEAT_040.1) — sous-menu « Shape... » (libellés anglais) dans
 					// « Local View » : dimensionne la forme sélectionnée sur un format de page A4/A5
 					// (taille exacte, position inchangée) via la commande undoable artec-archi.
+					// Intègre aussi le sous-menu « Label... » (FEAT_042 LabelFit).
 					ArcShapeMenu.fill(localViewMenu, selectedComponent);
+
+					// FEAT_043 « Gravitic » — sous-menu « Gravitic... » : placement relatif
+					// de formes par moteur physique à ressorts (positions privilégiées +
+					// élasticité), exécuté dans le pool Iridium.
+					ArcGraviticMenu.fill(localViewMenu, selectedComponent);
 
 					Class aspect_really_class_able = IArcPathAble.isReallyPathAble(selectedConcept);
 					String aspect_name = IArcPathAble.ASPECT_NAME;

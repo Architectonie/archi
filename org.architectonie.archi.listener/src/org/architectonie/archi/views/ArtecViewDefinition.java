@@ -30,7 +30,11 @@ public enum ArtecViewDefinition {
     /** Lot B2 — panneau à checkboxes pour engager/désengager les vues managées (remplace la voie
      *  « menu natif persistant », inefficace avec JFace). Symbole 📚 (validé utilisateur). */
     MANAGED_VIEWS("📚", "Managed Views - Artec", "org.architectonie.archi.views.ManagedViewsView",
-            "#FEAT_037", "Livres — registre/panneau des vues managées");
+            "#FEAT_037", "Livres — registre/panneau des vues managées"),
+
+    /** FEAT_045 — monitoring du système Iridium (threads, métriques, santé). Symbole 🔮. */
+    IRIDIUM("🔮", "Iridium - Artec", "org.architectonie.archi.views.ArcIridiumView",
+            "#FEAT_045", "Boule de cristal — vision/monitoring du système de threads");
 
     private final String symbol;
     private final String label;

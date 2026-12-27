@@ -306,6 +306,16 @@
 	        id="org.architectonie.archi.views.ManagedViewsView"
 	        restorable="true">
 	    </view>
+
+	    <!-- FEAT_045 : vue Iridium - Artec — monitoring du système Iridium (threads, métriques,
+	         santé), contrôle start/stop auto-test. Accessible via Managed Views. -->
+	    <view
+	        name="🔮Iridium - Artec"
+	        class="org.architectonie.archi.views.ArcIridiumView"
+	        category="org.archimatetool.category"
+	        id="org.architectonie.archi.views.ArcIridiumView"
+	        restorable="true">
+	    </view>
 	    
 	    <view
 	        name="♑Palette - Artec"

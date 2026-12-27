@@ -201,7 +201,22 @@ public enum ArtecAspectDefinition {
             + " propriété @technicalProcess.Statut (forme persistée normalisée)",
             List.of("arc.ArcTechnicalProcess"),
             List.of("@technicalProcess.", "@TechnicalProcess.", "TechnicalProcess."),
-            "#FEAT_041", AspectCategory.SPECIALISATION, false);
+            "#FEAT_041", AspectCategory.SPECIALISATION, false),
+
+    /**
+     * <b>Aspect Visual</b> ν (FEAT_044) — entité porteuse de properties visuelles de
+     * placement {@code @visual.*} : {@code @visual.pos.*} (élasticité
+     * {@code @visual.pos.elas-x}/{@code @visual.pos.elas-y}/{@code @visual.pos.elas-x_y} et position
+     * privilégiée {@code @visual.pos.priv-x}/{@code @visual.pos.priv-y}) et
+     * {@code @visual.elas.*} (élasticité radiale des relations). Absorbe l'ancien aspect
+     * <i>Flexibable</i> ⟷ (fusionné dans Visual). Consommé par FEAT_043 Gravitic pour le
+     * moteur de placement relatif à ressorts. Éligible sur tout concept (éléments ET relations).
+     */
+    VISUAL("ν", "visual", "Visual",
+            "Placement visuel — position privilégiée + élasticité (@visual.pos.priv-x/y, @visual.pos.elas-x/y/x_y ; @visual.elas.*)",
+            List.of(), // pas de profil dédié : détection par properties
+            List.of("@visual."),
+            "#FEAT_044");
 
     /** Lot 4G — feature CHAPEAU du « sélecteur d'aspects » dans Properties - Artec (label du
      *  panel). Chaque entrée porte SA PROPRE feature de référence ({@link #featureRef()})
@@ -490,7 +505,7 @@ public enum ArtecAspectDefinition {
             return false;
         }
         // Aspects « potentiellement tout concept » (éléments ET relations).
-        if (this == OBS || this == PATH || this == REPRES) {
+        if (this == OBS || this == PATH || this == REPRES || this == VISUAL) {
             return true;
         }
         if (!(concept instanceof IArchimateElement el)) {
@@ -508,7 +523,7 @@ public enum ArtecAspectDefinition {
             // Revue rev-aspects4 R3 : cas EXPLICITES, SANS default — le compilateur impose
             // l'exhaustivité : une entrée ajoutée plus tard NE compilera pas silencieusement
             // comme « éligible sur tout élément ».
-            case OBS, PATH, REPRES -> true; // déjà retournés ci-dessus (tout concept) — garde-fou
+            case OBS, PATH, REPRES, VISUAL -> true; // déjà retournés ci-dessus (tout concept) — garde-fou
         };
     }
 
